@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Library Badges
 // @namespace    https://github.com/daviidpaark/library-badges
-// @version      0.1.13
+// @version      0.2.0
 // @description  Shows whether albums on RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify, The Fork and The Drop, films on Letterboxd and videos on YouTube are in your Navidrome, Plex, Jellyfin or Spotify library, with links to download or add what you are missing.
 // @author       daviidpaark
 // @match        https://rateyourmusic.com/*
@@ -29,7 +29,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.1.13";
+  const VERSION = "0.2.0";
   const INDEX_TTL = 6 * 60 * 60 * 1000;
   const INDEX_PAGE = 1000;
   const INDEX_VERSION = 21;
@@ -174,7 +174,7 @@
     {
       code: "r",
       name: "Radarr",
-      hint: "Films you don't have link to Radarr's movie or add page. The API key adds whether it's monitored or downloading.",
+      hint: "Film pages and films you don't have link to Radarr's movie or add page. The API key adds whether it's monitored or downloading.",
       fields: [
         ["radarrUrl", "URL", "url", "http://radarr.example.com:7878"],
         ["radarrApiKey", "API key (optional)", "password"],
@@ -192,25 +192,25 @@
     {
       code: "d",
       name: "Deemix",
-      hint: "Albums missing from Navidrome link to the album in Deemix, ready to download.",
+      hint: "Album pages link to the album in Deemix, ready to download. Lists link albums missing from Navidrome.",
       fields: [["deemixUrl", "URL", "url", "http://deemix.example.com:6595"]],
     },
     {
       code: "t",
       name: "Tidarr",
-      hint: "Albums missing from Navidrome link to the album in Tidarr, ready to download.",
+      hint: "Album pages link to the album in Tidarr, ready to download. Lists link albums missing from Navidrome.",
       fields: [["tidarrUrl", "URL", "url", "http://tidarr.example.com:8484"]],
     },
     {
       code: "k",
       name: "slskd",
-      hint: "Albums missing from Navidrome link to slskd's search page.",
+      hint: "Album pages link to slskd's search page. Lists link albums missing from Navidrome.",
       fields: [["slskdUrl", "URL", "url", "http://slskd.example.com:5030"]],
     },
     {
       code: "c",
       name: "Bandcamp",
-      hint: "Albums missing from Navidrome link to a Bandcamp search, where you can buy them.",
+      hint: "Album pages link to a Bandcamp search, where you can buy the album. Lists link albums missing from Navidrome.",
       fields: [["bandcampSearch", "Bandcamp search link", "select", [["off", "Off"], ["on", "On"]]]],
     },
     {
@@ -272,84 +272,124 @@
     return normalizeSettings(Object.fromEntries(SETTING_KEYS.map((key) => [key, gm.get(key, "")])));
   }
 
-  const SETTINGS_STYLE = `
+  const settingsStyle = () => `
     :host { all: initial; position: fixed; inset: 0; z-index: 2147483647; display: flex; align-items: center; justify-content: center;
       background: rgba(0, 0, 0, 0.6); color-scheme: dark; }
     :host > * { font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #e5e7eb; letter-spacing: normal; text-align: left; }
     * { box-sizing: border-box; }
-    form { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); display: flex; flex-direction: column;
+    form { width: min(760px, calc(100vw - 32px)); height: min(690px, calc(100vh - 32px)); display: flex; flex-direction: column; overflow: hidden;
       background: #151821; border: 1px solid #262b36; border-radius: 12px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
-    header, footer { padding: 16px 20px; display: flex; align-items: center; gap: 10px; }
+    [hidden] { display: none !important; }
+    header, footer { flex: none; padding: 12px 20px; display: flex; align-items: center; gap: 10px; }
     header { border-bottom: 1px solid #262b36; }
     header h2 { margin: 0; font-size: 17px; color: #fff; flex: 1; }
-    header p { margin: 0; color: #9ca3af; font-size: 12px; }
-    .body { overflow-y: auto; padding: 8px 20px; }
-    section { padding: 14px 0; border-bottom: 1px solid #262b36; }
-    section:last-child { border-bottom: none; }
-    .title { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+    .main { flex: 1; min-height: 0; display: grid; grid-template-columns: 180px minmax(0, 1fr); }
+    nav { overflow-y: auto; padding: 8px; border-right: 1px solid #262b36; }
+    nav small { display: block; padding: 10px 10px 4px; color: #9ca3af; font-size: 12px; }
+    nav button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 32px; padding: 4px 10px; border: none; background: none; text-align: left; }
+    nav button[aria-current="true"] { background: #283040; color: #fff; }
+    nav svg { width: 16px; height: 16px; flex: none; }
+    .dot { width: 8px; height: 8px; flex: none; margin-left: auto; border-radius: 50%; background: #9ca3af; }
+    .dot.off { background: none; box-shadow: inset 0 0 0 1px #4b5563; }
+    .dot.ok { background: #10b981; }
+    .dot.fail { background: #f87171; }
+    .jump { display: none; margin: 10px 20px 0; width: auto; }
+    .body { overflow-y: auto; padding: 16px 20px; }
+    .title { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; min-height: 32px; }
     .title svg { width: 18px; height: 18px; flex: none; }
-    .title h3 { margin: 0; font-size: 15px; color: #fff; flex: 1; }
-    .hint { margin: 0 0 10px 26px; color: #9ca3af; font-size: 12px; }
-    .title h3:first-child { margin-left: 26px; }
-    label { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 10px; margin: 6px 0 0 26px; color: #d1d5db; font-size: 13px; }
-    label[hidden] { display: none; }
+    .title h3 { margin: 0; font-size: 16px; color: #fff; flex: 1; }
+    .hint { margin: 0 0 12px; color: #9ca3af; font-size: 13px; }
+    label { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 10px; margin-top: 8px; color: #d1d5db; font-size: 13px; }
     input, select { width: 100%; padding: 7px 9px; border-radius: 6px; border: 1px solid #2f3542; background: #0c0d12; color: #fff; font: inherit; font-size: 13px; }
-    input:focus, select:focus { outline: none; border-color: #10b981; }
     button { padding: 7px 14px; border-radius: 6px; border: 1px solid #2f3542; background: #1f2430; color: #e5e7eb; font: inherit; font-size: 13px; cursor: pointer; }
     button:hover { background: #283040; }
+    :is(button, input, select, a):focus-visible { outline: 2px solid #10b981; outline-offset: 1px; }
+    nav button:focus-visible { outline-offset: -2px; }
     button.primary { background: #10b981; border-color: #10b981; color: #0c0d12; font-weight: 600; }
     button.primary:hover { background: #34d399; }
-    button.test { padding: 4px 10px; font-size: 12px; }
-    .status { font-size: 12px; color: #9ca3af; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    button.x { padding: 4px 9px; border: none; background: none; color: #9ca3af; font-size: 15px; }
+    .status { min-height: 18px; margin: 12px 0 0; font-size: 13px; color: #9ca3af; overflow-wrap: anywhere; }
     .status.ok { color: #10b981; }
     .status.fail { color: #f87171; }
-    footer { border-top: 1px solid #262b36; justify-content: flex-end; }
+    footer { border-top: 1px solid #262b36; }
     footer .note { flex: 1; color: #9ca3af; font-size: 12px; }
-    details { margin: 6px 0; }
-    summary { cursor: pointer; color: #fff; font-size: 13px; padding: 4px 0; }
-    details ul { margin: 6px 0 10px 18px; padding: 0; max-height: 240px; overflow-y: auto; color: #d1d5db; font-size: 12px; }
-    .gaps-intro { color: #9ca3af; font-size: 12px; margin: 10px 0; }
+    footer .note.dirty { color: #fbbf24; }
+    .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+    .gap-tools { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; gap: 8px; margin-bottom: 8px; }
+    .gap-list { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+    .gap-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid #1f2430; }
+    .gap-list li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+    .more { margin-top: 10px; }
+    @media (max-width: 600px) {
+      .main { display: block; overflow-y: auto; }
+      nav { display: none; }
+      .jump { display: block; }
+      .body { overflow: visible; }
+      label, .gap-tools { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+      header, footer { padding: 10px 14px; }
+      footer { flex-wrap: wrap; }
+    }
+    ${MARK_STYLE}
+    .lbm.lbm { flex: none; margin: 0 !important; box-shadow: none; opacity: 1; }
   `;
+
+  const SETTINGS_NAV = [["", ["Display", "Library gaps", "Import, export"]], ["Libraries", ["n", "p", "j", "s"]], ["Films and shows", ["r", "o", "l"]], ["Downloads", ["d", "t", "k", "c"]]];
 
   function openSettings() {
     if (document.getElementById("library-badges-settings")) return;
+    closeCard();
     const host = document.createElement("div");
     host.id = "library-badges-settings";
     // Closed, so the page cannot reach into the form
     const shadow = host.attachShadow({ mode: "closed" });
     const style = document.createElement("style");
-    style.textContent = SETTINGS_STYLE;
+    style.textContent = settingsStyle();
     const form = document.createElement("form");
+    form.noValidate = true;
+    form.setAttribute("role", "dialog");
+    form.setAttribute("aria-modal", "true");
+    form.setAttribute("aria-label", "Library Badges settings");
     setHtml(form, `
-      <header><div style="flex:1"><h2>Library Badges</h2><p>Fill in the services you use. Leave a service empty to turn it off.</p></div></header>
-      <div class="body"></div>
-      <footer><button type="button" class="gaps">Library gaps</button><span class="note">Saved in your userscript manager only.</span><button type="button" class="cancel">Cancel</button><button type="submit" class="primary">Save</button></footer>
+      <header><h2>Library Badges</h2><button type="button" class="x" aria-label="Close">✕</button></header>
+      <select class="jump" aria-label="Section"></select>
+      <div class="main"><nav aria-label="Sections"></nav><div class="body"></div></div>
+      <footer><button type="button" class="test-all">Test all</button><span class="note"></span><button type="button" class="cancel"></button><button type="submit" class="primary">Save</button></footer>
     `);
     const body = form.querySelector(".body");
+    const nav = form.querySelector("nav");
+    const jump = form.querySelector(".jump");
+    const note = form.querySelector(".note");
+    const cancel = form.querySelector(".cancel");
+    const save = form.querySelector(".primary");
     const inputs = {};
+    const tests = [];
+    const sections = new Map();
     const saved = getSettings();
     const formValues = () =>
       Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.type === "password" && !input.value ? saved[key] : input.value]));
 
-    for (const group of SETTINGS_FORM) {
+    const addSection = (id, name, hint) => {
       const section = document.createElement("section");
+      section.hidden = true;
       const title = document.createElement("div");
       title.className = "title";
       const heading = document.createElement("h3");
-      heading.textContent = group.name;
-      const status = document.createElement("span");
-      status.className = "status";
-      const test = document.createElement("button");
-      test.type = "button";
-      test.className = "test";
-      test.textContent = "Test";
-      const server = SERVERS[group.code];
-      title.append(...(group.code ? [iconSvg(group.code)] : []), heading, ...(server ? [status, test] : []));
-      const hint = document.createElement("p");
-      hint.className = "hint";
-      hint.textContent = group.hint;
-      section.append(title, hint);
+      heading.textContent = name;
+      title.append(...(ICONS[id] ? [iconSvg(id)] : []), heading);
+      const text = document.createElement("p");
+      text.className = "hint";
+      text.textContent = hint;
+      section.append(title, text);
+      body.append(section);
+      sections.set(id, { section, title, name });
+      return sections.get(id);
+    };
 
+    for (const group of SETTINGS_FORM) {
+      const id = group.code || group.name;
+      const server = SERVERS[group.code];
+      const { section, title } = addSection(id, group.name, group.hint);
       for (const [key, text, type, extra] of group.fields) {
         const label = document.createElement("label");
         const caption = document.createElement("span");
@@ -374,53 +414,147 @@
         label.dataset.key = key;
         section.append(label);
       }
-
-      test.addEventListener("click", async () => {
+      if (!server) continue;
+      const test = document.createElement("button");
+      test.type = "button";
+      test.textContent = "Test";
+      title.append(test);
+      const status = document.createElement("p");
+      status.className = "status";
+      status.setAttribute("role", "status");
+      section.append(status);
+      const dot = document.createElement("span");
+      let result = "";
+      let run = 0;
+      const syncDot = () => {
+        const on = server.configured(normalizeSettings(formValues()));
+        dot.className = `dot ${on ? result : "off"}`;
+        dot.title = !on ? "Off" : result === "ok" ? "Connected" : result === "fail" ? "Test failed" : "Set up, not tested";
+      };
+      const runTest = async () => {
         const s = normalizeSettings(formValues());
+        const current = ++run;
         status.className = "status";
         if (!server.configured(s)) {
           status.textContent = "Fill in the required fields first";
           return;
         }
         status.textContent = "Testing…";
-        try {
-          status.textContent = `✓ ${await server.test(s)}`;
-          status.className = "status ok";
-        } catch (error) {
-          status.textContent = `✕ ${error.message}`;
-          status.className = "status fail";
-        }
+        const [outcome, message] = await server.test(s).then((text) => ["ok", `✓ ${text}`], (error) => ["fail", `✕ ${error.message}`]);
+        if (current !== run) return;
+        result = outcome;
+        status.className = `status ${outcome}`;
+        status.textContent = message;
+        syncDot();
+      };
+      test.addEventListener("click", runTest);
+      // Editing a service drops its last test result
+      section.addEventListener("input", () => {
+        run++;
+        result = "";
+        status.className = "status";
+        status.textContent = "";
+        syncDot();
       });
-      body.append(section);
+      tests.push({ dot, syncDot, code: group.code, run: () => server.configured(normalizeSettings(formValues())) && runTest() });
     }
+    const gaps = addSection("Library gaps", "Library gaps", "Items that are in at least one of your other libraries but not in this one, from the cached library index.");
+    const transfer = addSection("Import, export", "Import, export", "Copies every saved setting, including passwords and tokens, to another browser through the clipboard. Importing reloads the page.");
+    const buttons = document.createElement("div");
+    buttons.className = "buttons";
+    for (const [text, run] of [["Export settings", exportSettings], ["Import settings", importSettings], ["Refresh library index", clearIndexes]]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = text;
+      button.addEventListener("click", run);
+      buttons.append(button);
+    }
+    transfer.section.append(buttons);
+
+    const show = (id) => {
+      closeCard();
+      for (const [other, { section }] of sections) section.hidden = other !== id;
+      for (const button of nav.querySelectorAll("button")) button.setAttribute("aria-current", button.dataset.id === id);
+      jump.value = id;
+      body.scrollTop = 0;
+      if (id === "Library gaps" && !gaps.section.querySelector(".gap-tools, .empty")) gaps.section.append(libraryGaps(saved));
+    };
+    for (const [heading, ids] of SETTINGS_NAV) {
+      if (heading) {
+        const small = document.createElement("small");
+        small.textContent = heading;
+        nav.append(small);
+      }
+      for (const id of ids) {
+        const { name } = sections.get(id);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.id = id;
+        button.append(...(ICONS[id] ? [iconSvg(id)] : []), name);
+        const test = tests.find(({ code }) => code === id);
+        if (test) {
+          button.append(test.dot);
+          test.syncDot();
+        }
+        button.addEventListener("click", () => show(id));
+        nav.append(button);
+        jump.append(new Option(name, id));
+      }
+    }
+    jump.addEventListener("change", () => show(jump.value));
+    form.querySelector(".test-all").addEventListener("click", () => tests.forEach(({ run }) => run()));
 
     const feishinRow = body.querySelector('label[data-key="feishinUrl"]');
     const syncFeishin = () => (feishinRow.hidden = inputs.navidromePlayer.value !== "feishin");
     inputs.navidromePlayer.addEventListener("change", syncFeishin);
     syncFeishin();
 
-    const close = () => host.remove();
-    form.querySelector(".cancel").addEventListener("click", close);
-    const sections = [...body.children];
-    const gapsButton = form.querySelector(".gaps");
-    gapsButton.addEventListener("click", () => {
-      const showing = gapsButton.textContent === "Settings";
-      body.replaceChildren(...(showing ? sections : [libraryGaps()]));
-      gapsButton.textContent = showing ? "Library gaps" : "Settings";
-    });
-    // The shadow root is closed, so the host cannot see which element was clicked; the form flags its own clicks
-    let clickedForm = false;
-    form.addEventListener("click", () => (clickedForm = true));
-    host.addEventListener("click", () => {
-      if (!clickedForm) close();
-      clickedForm = false;
+    const initial = JSON.stringify(formValues());
+    const dirty = () => JSON.stringify(formValues()) !== initial;
+    const syncDirty = () => {
+      const changed = dirty();
+      note.className = changed ? "note dirty" : "note";
+      note.textContent = changed ? "Unsaved changes" : "Saved on this device only.";
+      cancel.textContent = changed ? "Discard" : "Close";
+      save.disabled = !changed;
+    };
+    form.addEventListener("input", syncDirty);
+    syncDirty();
+
+    const close = () => {
+      closeCard();
+      host.remove();
+    };
+    // Only Discard drops edits; closing any other way asks for a choice first
+    const requestClose = () => {
+      if (!dirty()) return close();
+      note.textContent = "Save or discard your changes first.";
+      save.focus();
+    };
+    cancel.addEventListener("click", close);
+    form.querySelector(".x").addEventListener("click", requestClose);
+    // The shadow root is closed, so the host cannot see which element was pressed; the form flags its own presses
+    let pressedForm = false;
+    form.addEventListener("pointerdown", () => (pressedForm = true));
+    host.addEventListener("pointerdown", () => {
+      if (!pressedForm) requestClose();
+      pressedForm = false;
     });
     for (const type of ["keydown", "keyup", "keypress"]) {
       host.addEventListener(type, (event) => {
         event.stopPropagation();
-        if (type === "keydown" && event.key === "Escape") close();
+        if (type === "keydown" && event.key === "Escape") requestClose();
       });
     }
+    // Tab stays inside the window
+    form.addEventListener("keydown", (event) => {
+      if (event.key !== "Tab") return;
+      const stops = [...form.querySelectorAll("button, input, select, a[href]")].filter((el) => !el.disabled && el.offsetParent);
+      const edge = event.shiftKey ? stops[0] : stops.at(-1);
+      if (shadow.activeElement !== edge) return;
+      event.preventDefault();
+      (event.shiftKey ? stops.at(-1) : stops[0]).focus();
+    });
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       const values = normalizeSettings(formValues());
@@ -429,45 +563,126 @@
 
     shadow.append(style, form);
     document.documentElement.append(host);
-    (Object.values(inputs).find((input) => !input.value && !input.placeholder.startsWith("Saved")) || inputs.navidromeUrl).focus();
+    const fresh = !URL_KEYS.some((key) => saved[key]);
+    show(fresh ? "n" : "Display");
+    (fresh ? inputs.navidromeUrl : nav.querySelector('[aria-current="true"]')).focus();
   }
 
   // Lists what each library is missing compared with the others, from the cached indexes.
-  function libraryGaps() {
+  const GAPS_PAGE = 100;
+
+  function libraryGaps(s) {
     const view = document.createElement("div");
-    const intro = document.createElement("p");
-    intro.className = "gaps-intro";
-    intro.textContent = "Items that are in at least one of your other libraries but not in this one, from the cached library index.";
-    view.append(intro);
-    const s = getSettings();
+    const choices = [];
+    const empty = [];
     for (const [kind, noun, one, site] of [["music", "albums", "album", "RateYourMusic"], ["films", "films and shows", "film or show", "Letterboxd"], ["videos", "YouTube videos", "YouTube video", "YouTube"]]) {
       if (INDEX_SOURCES[kind].filter(([, server]) => server.configured(s)).length < 2) continue;
       const index = gm.get(`index:${kind}`, null);
       if (!index?.groups) {
-        const empty = document.createElement("p");
-        empty.className = "gaps-intro";
-        empty.textContent = `No ${noun} index yet. Open a ${site} page to build it.`;
-        view.append(empty);
+        empty.push(`No ${noun} index yet. Open a ${site} page to build it.`);
         continue;
       }
       const codes = INDEX_SOURCES[kind].map(([code]) => code).filter((code) => index.groups.some((group) => group[code]));
       for (const code of codes) {
-        const missing = index.groups.filter((group) => !group[code] && codes.some((other) => other !== code && group[other])).map((group) => group._);
-        missing.sort((a, b) => a.localeCompare(b));
-        const details = document.createElement("details");
-        const summary = document.createElement("summary");
-        summary.textContent = `${SERVER_NAMES[code]} is missing ${missing.length} ${missing.length === 1 ? one : noun}`;
-        const list = document.createElement("ul");
-        for (const label of missing) {
-          const item = document.createElement("li");
-          item.textContent = label;
-          list.append(item);
-        }
-        details.append(summary, list);
-        view.append(details);
+        const missing = index.groups.filter((group) => !group[code] && codes.some((other) => other !== code && group[other]));
+        missing.sort((a, b) => a._.localeCompare(b._));
+        choices.push({ kind, code, missing, text: `${SERVER_NAMES[code]} is missing ${missing.length} ${missing.length === 1 ? one : noun}` });
       }
     }
+    if (!choices.length && !empty.length) empty.push("Set up two libraries that hold the same kind of media to compare them.");
+    for (const text of empty) {
+      const line = document.createElement("p");
+      line.className = "hint empty";
+      line.textContent = text;
+      view.append(line);
+    }
+    if (!choices.length) return view;
+
+    const tools = document.createElement("div");
+    tools.className = "gap-tools";
+    const choice = document.createElement("select");
+    choice.setAttribute("aria-label", "Library");
+    choice.append(...choices.map(({ text }, i) => new Option(text, i)));
+    const search = document.createElement("input");
+    search.type = "search";
+    search.placeholder = "Search";
+    search.setAttribute("aria-label", "Search the list");
+    const copy = document.createElement("button");
+    copy.type = "button";
+    tools.append(choice, search, copy);
+    const list = document.createElement("ul");
+    list.className = "gap-list";
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "more";
+    view.append(tools, list, more);
+
+    let hrefs = makeHrefs(s, "");
+    let shown = [];
+    let limit = GAPS_PAGE;
+    const rowOf = (group, { kind, code }) => {
+      const row = document.createElement("li");
+      const name = document.createElement("span");
+      name.textContent = group._;
+      const [artist, ...title] = group._.split(" — ");
+      const item = kind === "music" ? { artists: [artist], title: title.join(" — ") } : kind === "films" ? filmItem(group) : { title: group._ };
+      const strip = createStrip({ kind, settings: s, owned: orderedOwned(group, kind), hrefs, note: kind === "music" ? null : { watched: !!group.w }, download: { kind, item, hidden: kind !== "music" || code !== "n" || s.displayGet === "off" } }, false);
+      row.append(name, ...(strip ? [strip] : []));
+      return row;
+    };
+    const render = () => {
+      const current = choices[choice.value];
+      const query = search.value.trim().toLowerCase();
+      shown = query ? current.missing.filter((group) => group._.toLowerCase().includes(query)) : current.missing;
+      list.replaceChildren(...shown.slice(0, limit).map((group) => rowOf(group, current)));
+      if (!shown.length) list.append(Object.assign(document.createElement("li"), { textContent: query ? "Nothing matches." : "Nothing missing." }));
+      more.hidden = shown.length <= limit;
+      more.textContent = `Show ${Math.min(GAPS_PAGE, shown.length - limit)} more`;
+      copy.textContent = `Copy ${shown.length}`;
+      copy.disabled = !shown.length;
+    };
+    const restart = () => {
+      limit = GAPS_PAGE;
+      render();
+    };
+    let timer = null;
+    choice.addEventListener("change", restart);
+    // The list's own controls aren't settings, so they don't count as unsaved changes
+    tools.addEventListener("input", (event) => event.stopPropagation());
+    search.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(restart, 150);
+    });
+    search.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") event.preventDefault();
+    });
+    more.addEventListener("click", () => {
+      limit += GAPS_PAGE;
+      render();
+    });
+    copy.addEventListener("click", async () => {
+      const text = shown.map((group) => group._).join("\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        copy.textContent = "Copied";
+      } catch {
+        prompt("Copy the list:", text);
+      }
+      setTimeout(() => (copy.textContent = `Copy ${shown.length}`), 1500);
+    });
+    render();
+    if (plex.configured(s)) {
+      plex.machine(s).then((machine) => {
+        hrefs = makeHrefs(s, machine);
+        render();
+      }, () => {});
+    }
     return view;
+  }
+
+  function filmItem(group) {
+    const [, title, year] = group._.match(/^(.*) \((\d{4})\)$/) || [null, group._, ""];
+    return { title, year };
   }
 
   function iconSvg(code) {
@@ -1320,28 +1535,27 @@
   const MARK_STYLE = `
     .lbm, .lbm-pill { display: inline-flex !important; align-items: center; gap: 4px; margin: 0 0 0 6px !important; padding: 3px 4px !important; border-radius: 4px;
       width: max-content !important; align-self: flex-start;
-      background: rgba(12, 13, 18, 0.85) !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); vertical-align: calc(var(--lbm-text, 1em) * 0.36 - 6.5px); line-height: 0;
+      background: rgba(12, 13, 18, 0.85) !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); vertical-align: calc(var(--lbm-text, 1em) * 0.36 - 7px); line-height: 0;
       pointer-events: auto !important; }
-    .lbm a { display: inline-flex !important; line-height: 0; border: none !important; text-decoration: none !important; }
-    .lbm svg { width: 13px !important; height: 13px !important; display: block; }
+    .lbm a { position: relative; display: inline-flex !important; line-height: 0; border: none !important; text-decoration: none !important; }
+    .lbm svg { width: 14px !important; height: 14px !important; display: block; }
+    .lbm a:focus-visible { outline: 2px solid #10b981 !important; outline-offset: 1px; border-radius: 3px; }
     .lbm a:hover { filter: brightness(1.3); }
     .lbm.lbm-poster { position: absolute !important; z-index: 5; margin: 4px 0 0 4px !important; }
     ytd-thumbnail > .lbm.lbm-poster, yt-thumbnail-view-model > .lbm.lbm-poster { top: 0; left: 0; }
-    .lbm.lbm-get { position: relative; vertical-align: calc(var(--lbm-text, 1em) * 0.36 - 4.5px); border: 1px dashed #6b7280; color: #d1d5db !important; font: 700 11px/13px system-ui, -apple-system, "Segoe UI", sans-serif !important; }
-    .lbm.lbm-poster + .lbm.lbm-poster { margin-top: 30px !important; }    .lbm.lbm-arr { border: 1px dashed #6b7280; }
-    .lbm-progress { color: #fbbf24; font: 700 10px/13px system-ui, -apple-system, "Segoe UI", sans-serif; }
-    .lbm-watched { color: #10b981; font: 700 11px/13px system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .lbm-have { display: contents; }
+    .lbm-sep { width: 1px; height: 12px; background: #6b7280; }
+    .lbm-get { color: #d1d5db !important; font: 700 12px/14px system-ui, -apple-system, "Segoe UI", sans-serif !important; }
+    .lbm.lbm-missing { vertical-align: calc(var(--lbm-text, 1em) * 0.36 - 4.5px); opacity: 0.75; transition: opacity 0.12s; }
+    .lbm.lbm-missing:hover, :hover > .lbm.lbm-missing, .lbm.lbm-missing:focus-within { opacity: 1; }
+    @media (hover: none) { .lbm.lbm-missing { opacity: 1; } }
+    .lbm.lbm-arr { border: 1px dashed #6b7280; }
+    .lbm-progress { color: #fbbf24; font: 700 10px/14px system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .lbm-watched { color: #10b981; font: 700 11px/14px system-ui, -apple-system, "Segoe UI", sans-serif; }
     .lbm-dimmed img { opacity: 0.3 !important; transition: opacity 0.15s; }
     .lbm-dimmed:hover img { opacity: 1 !important; }
     .lbm.lbm-unmonitored { opacity: 0.55; }
-    .lbm-get a { align-items: center; gap: 3px; color: inherit !important; line-height: 13px !important; }
-    .lbm-more { all: unset; cursor: pointer; color: #9ca3af; font: 700 10px/13px system-ui, sans-serif; padding: 0 1px; }
-    .lbm-more:hover { color: #fff; }
-    .lbm-menu { position: fixed; z-index: 2147483647; display: flex; flex-direction: column; gap: 2px; padding: 4px;
-      border-radius: 6px; background: #151821; border: 1px solid #374151; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5); }
-    .lbm-menu a { display: inline-flex; align-items: center; text-decoration: none !important; gap: 6px !important; padding: 4px 6px; border-radius: 4px; color: #e5e7eb !important; font: 600 12px/14px system-ui, -apple-system, "Segoe UI", sans-serif; white-space: nowrap; }
-    .lbm-menu a:hover { background: #1f2430; }
-    .lbm-menu svg { width: 13px !important; height: 13px !important; display: block; }
+    .lbm-get a { align-items: center; gap: 3px; color: inherit !important; line-height: 14px !important; }
     .lbm-slot ~ .lbm { align-self: center; }
     .lbm.lbm-artist { display: inline !important; margin: 0 !important; padding: 0 !important; background: none !important; box-shadow: none; vertical-align: baseline; word-spacing: 3px; }
     .lbm.lbm-artist.lbm-boxed { display: flex !important; align-self: center; margin-left: 6px !important; }
@@ -1356,13 +1570,12 @@
     .lbm-line > * { min-width: 0; }
     .lbm-line > .lbm { flex: none; align-self: center; order: 9; }
     .lbm.lbm-maybe { border: 1px dashed #fbbf24; }
-    .lbm-maybe-link { align-items: center; gap: 2px; color: #fbbf24 !important; font: 700 11px/13px system-ui, -apple-system, "Segoe UI", sans-serif; }
-    .lbm-get .lbm-maybe-link { padding-right: 4px; margin-right: 1px; border-right: 1px solid #4b5563 !important; }
+    .lbm .lbm-maybe-link { align-items: center; gap: 2px; color: #fbbf24 !important; font: 700 11px/14px system-ui, -apple-system, "Segoe UI", sans-serif; }
     .lbm-flash { outline: 3px solid #10b981 !important; outline-offset: 3px; border-radius: 6px; animation: lbm-flash 2.2s ease-out forwards; }
     @keyframes lbm-flash { 0%, 15%, 30% { outline-color: #10b981; } 8%, 23% { outline-color: rgba(16, 185, 129, 0.2); } 100% { outline-color: transparent; } }
     .lbm-small-cover > .lbm.lbm-poster { gap: 1px; padding: 2px !important; margin: 2px 0 0 2px !important; }
-    .lbm-small-cover > .lbm.lbm-poster:not(.lbm-get) { flex-wrap: wrap; width: auto !important; max-width: 29px; }
-    .lbm-small-cover > .lbm.lbm-poster + .lbm.lbm-poster { margin-top: 30px !important; }
+    .lbm-small-cover > .lbm.lbm-poster { flex-wrap: wrap; width: auto !important; max-width: 29px; }
+    .lbm-small-cover .lbm-sep { display: none; }
     .lbm-small-cover .lbm-get a { line-height: 12px !important; }
     .lbm-small-cover .lbm.lbm-poster svg { width: 12px !important; height: 12px !important; }
     .collection-item-art-container > .bc-checkbox { position: absolute !important; inset: auto auto 8px 8px !important; margin: 0 !important; }
@@ -1377,37 +1590,249 @@
     .release_navigation_links .lbm { flex: none; align-self: center; }
   `;
 
-  function createMarker(owned, hrefs, how, poster, note = null) {
+  function outLink(href, label) {
+    const link = document.createElement("a");
+    if (href) {
+      link.href = href;
+      link.target = "_blank";
+      link.rel = "noopener";
+    }
+    if (label) link.setAttribute("aria-label", label);
+    return link;
+  }
+
+  // One strip per item: the libraries that have it, then, after a line, what gets it (a possible Navidrome match, Radarr
+  // or Sonarr when it's on its way, or the ↓ of the default downloader). Its hover card lists everything else.
+  function createStrip(info, poster) {
+    const { owned, hrefs, how, note, download } = info;
+    const s = info.settings || tally.settings;
+    const { arr, possible } = download || {};
+    const [get] = download && !arr ? downloadLinks(s, download) : [];
+    if (!owned && !arr && !possible && !get) return null;
     const marker = document.createElement("span");
-    marker.className = poster ? "lbm lbm-poster" : "lbm";
-    for (const [code, id] of Object.entries(owned)) {
-      const link = document.createElement("a");
-      link.append(iconSvg(code));
-      const albums = note?.albums ? artistNote(note.albums, code) : "";
-      link.title = `In ${SERVER_NAMES[code]} (${albums ? `${albums}, ` : ""}matched by ${how})`;
-      const href = hrefs[code](id);
-      if (href) {
-        link.href = href;
-        link.target = "_blank";
-        link.rel = "noopener";
+    const names = ["lbm"];
+    if (poster) names.push("lbm-poster");
+    if (arr || get) names.push("lbm-get");
+    if (arr) names.push("lbm-arr", ...(arr[2] ? [] : ["lbm-unmonitored"]));
+    else if (possible && !owned) names.push("lbm-maybe");
+    else if (!owned) names.push("lbm-missing");
+    marker.className = names.join(" ");
+    if (owned) {
+      const have = document.createElement("span");
+      have.className = "lbm-have";
+      for (const [code, id] of Object.entries(owned)) {
+        const albums = note?.albums ? artistNote(note.albums, code) : "";
+        const link = outLink(hrefs[code](id), `In ${SERVER_NAMES[code]} (${albums ? `${albums}, ` : ""}matched by ${how})`);
+        link.append(iconSvg(code));
+        have.append(link);
       }
-      marker.append(link);
+      for (const [name, text] of [["lbm-progress", note?.progress], ["lbm-watched", note?.watched ? "✓" : ""]]) {
+        if (!text) continue;
+        const span = document.createElement("span");
+        span.className = name;
+        span.textContent = text;
+        have.append(span);
+      }
+      marker.append(have);
     }
-    if (note?.progress) {
-      const progress = document.createElement("span");
-      progress.className = "lbm-progress";
-      progress.textContent = note.progress;
-      progress.title = `${note.progress} episodes in your library (from Sonarr)`;
-      marker.append(progress);
+    const parts = [];
+    if (arr) {
+      const link = outLink(arrLink(s, arr), `In ${SERVER_NAMES[arr[0]]}, ${arrState(arr)}`);
+      link.append(iconSvg(arr[0]));
+      parts.push(link);
     }
-    if (note?.watched) {
-      const watched = document.createElement("span");
-      watched.className = "lbm-watched";
-      watched.textContent = "✓";
-      watched.title = "Watched";
-      marker.append(watched);
+    if (possible) {
+      const link = outLink(tally.hrefs?.n?.(possible.n), `Not sure: Navidrome may have this as "${possible._}". Open it to check.`);
+      link.className = "lbm-maybe-link";
+      link.append(iconSvg("n"), "?");
+      parts.push(link);
     }
+    if (get) {
+      const link = outLink(get.href, get.title);
+      link.append("↓", iconSvg(get.code));
+      if (get.code === "r" || get.code === "o") link.addEventListener("click", expireArrItems);
+      parts.push(link);
+    }
+    for (const part of parts) {
+      if (marker.childElementCount) {
+        const sep = document.createElement("span");
+        sep.className = "lbm-sep";
+        marker.append(sep);
+      }
+      marker.append(part);
+    }
+    attachCard(marker, () => stripRows(info));
     return marker;
+  }
+
+  function stripRows(info) {
+    const { owned, hrefs, how, note, download, artist } = info;
+    const s = info.settings || tally.settings;
+    const kind = artist ? "music" : info.kind || tally.kind;
+    const item = download?.item;
+    const possible = download?.possible;
+    const rows = [];
+    for (const [code, server] of INDEX_SOURCES[kind]) {
+      if (owned?.[code]) {
+        const detail = note?.albums ? artistNote(note.albums, code) : "";
+        rows.push({ code, href: hrefs[code](owned[code]), detail, verb: "Open" });
+      } else if (code === "n" && possible) {
+        rows.push({ code, href: tally.hrefs?.n?.(possible.n), detail: possible._, verb: "Check", state: "maybe" });
+      } else if (server.configured(s) && (item || artist)) {
+        const query = artist || (kind !== "music" || code === "n" ? item.title : albumQuery({ ...item, artists: item.artists || [] }));
+        rows.push({ code, href: (artist ? ARTIST_SEARCH : SEARCH)[code](s, query), verb: "Search", state: "missing" });
+      }
+    }
+    const gets = [];
+    if (item && s.displayGet !== "off") {
+      const arr = kind === "films" ? download.arr || arrEntry(item) : null;
+      if (arr) gets.push({ code: arr[0], href: arrLink(s, arr), detail: arrState(arr), verb: "Open" });
+      else if (kind === "music" || (kind === "films" && !owned)) {
+        for (const { code, href } of downloadLinks(s, { kind, item })) {
+          gets.push({ code, href, verb: kind === "films" ? "Add" : code === "c" ? "Buy" : code === "k" ? "Search" : "Download" });
+        }
+      }
+    }
+    const foot = [note?.watched ? "Watched" : "", note?.progress ? `${note.progress} episodes (Sonarr)` : "", owned && how ? `Matched by ${how}` : ""].filter(Boolean).join(" · ");
+    return { sections: [rows, gets], foot };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Hover card
+  // ---------------------------------------------------------------------------
+  const CARD_STYLE = `
+    :host { all: initial; position: fixed; z-index: 2147483647; }
+    .card { box-sizing: border-box; min-width: 200px; max-width: min(340px, calc(100vw - 16px)); padding: 6px; border-radius: 10px; background: #151821; border: 1px solid #374151;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); color: #e5e7eb; font: 500 13px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: normal; text-align: left; }
+    a { display: flex; align-items: center; gap: 9px; min-height: 32px; box-sizing: border-box; padding: 5px 8px; border-radius: 6px; color: inherit; text-decoration: none; }
+    a[href]:hover { background: #283040; }
+    a:focus-visible { outline: 2px solid #10b981; outline-offset: -2px; }
+    svg { width: 16px; height: 16px; flex: none; }
+    .name { flex: none; }
+    .detail { min-width: 0; color: #9ca3af; font-size: 12px; overflow-wrap: anywhere; }
+    .verb { flex: none; margin-left: auto; padding-left: 12px; color: #9ca3af; font-size: 12px; }
+    .missing { color: #9ca3af; }
+    .maybe .verb { color: #fbbf24; }
+    .error .detail { color: #f87171; }
+    hr { border: 0; border-top: 1px solid #2f3542; margin: 4px; }
+    .foot { padding: 4px 8px; color: #9ca3af; font-size: 12px; }
+  `;
+  const card = { host: null, anchor: null, timer: null };
+
+  function closeCard() {
+    clearTimeout(card.timer);
+    if (!card.anchor) return;
+    card.anchor = null;
+    card.host.remove();
+    document.removeEventListener("pointerdown", cardOutside, true);
+    document.removeEventListener("keydown", cardEscape, true);
+    removeEventListener("scroll", closeCard, true);
+    removeEventListener("resize", closeCard);
+  }
+
+  function cardOutside(event) {
+    const path = event.composedPath();
+    if (!path.includes(card.host) && !path.includes(card.anchor)) closeCard();
+  }
+
+  function cardEscape(event) {
+    if (event.key !== "Escape") return;
+    event.stopImmediatePropagation();
+    const { anchor } = card;
+    const inside = card.host.shadowRoot.activeElement;
+    closeCard();
+    if (inside) anchor.querySelector("a")?.focus();
+  }
+
+  function openCard(anchor, rowsOf) {
+    closeCard();
+    if (!anchor.isConnected) return;
+    const { sections, foot } = rowsOf();
+    const shown = sections.filter((rows) => rows.length);
+    if (!shown.length) return;
+    if (!card.host) {
+      card.host = document.createElement("div");
+      card.host.id = "library-badges-card";
+      const style = document.createElement("style");
+      style.textContent = CARD_STYLE;
+      const box = document.createElement("div");
+      box.className = "card";
+      card.host.attachShadow({ mode: "open" }).append(style, box);
+      card.host.addEventListener("pointerenter", () => clearTimeout(card.timer));
+      card.host.addEventListener("pointerleave", (event) => {
+        if (event.pointerType === "mouse") card.timer = setTimeout(closeCard, 200);
+      });
+      card.host.addEventListener("click", (event) => event.stopPropagation());
+    }
+    const box = card.host.shadowRoot.querySelector(".card");
+    box.replaceChildren();
+    shown.forEach((rows, i) => {
+      if (i) box.append(document.createElement("hr"));
+      for (const { code, href, detail, verb, state } of rows) {
+        const row = outLink(href);
+        row.className = state || "";
+        const parts = [["name", SERVER_NAMES[code]], ["detail", detail], ["verb", href ? verb : ""]].filter(([, text]) => text).map(([name, text]) => {
+          const span = document.createElement("span");
+          span.className = name;
+          span.textContent = text;
+          return span;
+        });
+        row.append(iconSvg(code), ...parts);
+        row.addEventListener("click", () => {
+          if (code === "r" || code === "o") expireArrItems();
+          closeCard();
+        });
+        box.append(row);
+      }
+    });
+    if (foot) {
+      const line = document.createElement("div");
+      line.className = "foot";
+      line.textContent = foot;
+      box.append(line);
+    }
+    card.anchor = anchor;
+    document.documentElement.append(card.host);
+    const at = anchor.getBoundingClientRect();
+    const { offsetWidth: width, offsetHeight: height } = card.host;
+    const below = at.bottom + 4 + height <= innerHeight || at.top < height + 4;
+    card.host.style.top = `${Math.max(4, below ? at.bottom + 4 : at.top - height - 4)}px`;
+    card.host.style.left = `${Math.max(4, Math.min(at.left, innerWidth - width - 4))}px`;
+    document.addEventListener("pointerdown", cardOutside, true);
+    document.addEventListener("keydown", cardEscape, true);
+    addEventListener("scroll", closeCard, true);
+    addEventListener("resize", closeCard);
+  }
+
+  // A mouse resting on a mark opens its card, as does a first tap; the arrow down key opens it and moves into it.
+  function attachCard(anchor, rowsOf) {
+    let touch = false;
+    anchor.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "mouse") return;
+      clearTimeout(card.timer);
+      if (card.anchor !== anchor) card.timer = setTimeout(() => openCard(anchor, rowsOf), 250);
+    });
+    anchor.addEventListener("pointerleave", (event) => {
+      if (event.pointerType !== "mouse") return;
+      clearTimeout(card.timer);
+      card.timer = setTimeout(closeCard, 200);
+    });
+    anchor.addEventListener("pointerdown", (event) => (touch = event.pointerType !== "mouse"), true);
+    anchor.addEventListener("click", (event) => {
+      if (!touch) return closeCard();
+      touch = false;
+      event.preventDefault();
+      event.stopPropagation();
+      if (card.anchor === anchor) closeCard();
+      else openCard(anchor, rowsOf);
+    }, true);
+    anchor.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowDown") return;
+      event.preventDefault();
+      event.stopPropagation();
+      openCard(anchor, rowsOf);
+      if (card.anchor === anchor) card.host.shadowRoot.querySelector("a[href]")?.focus();
+    });
   }
 
   // Watched state from the index, and for an incomplete show Sonarr knows, the episodes you have of those aired.
@@ -1644,9 +2069,15 @@
     return codes.filter((code) => !isCurrentOrigin(s[DOWNLOADER_URLS[code]]));
   }
 
+  // The chosen default comes first.
+  function albumDownloaders(s) {
+    const preferred = s.musicDownloader || "d";
+    return otherDownloaders(s, configuredCodes(s, [["d", deemix], ["t", tidarr], ["k", slskd], ["c", bandcamp]])).sort((a, b) => (b === preferred) - (a === preferred));
+  }
+
   // Counts the items on a list or grid page that are in a library, shown in the corner of the page. Clicking the
   // counter lists them, with the ones you have first; a name scrolls to the item on the page.
-  const tally = { items: new Map(), host: null, open: false, filter: "", query: "", library: "", sort: "page", kind: "", hrefs: null, settings: null, version: 0, rendered: -1, countHtml: "" };
+  const tally = { items: new Map(), host: null, open: false, tab: "items", filter: { items: "", artists: "" }, query: "", library: "", sort: "page", kind: "", hrefs: null, settings: null, version: 0, rendered: -1, countText: "" };
 
   // An album is in your library once it's in Navidrome, where downloads land (any library while Navidrome isn't set
   // up); a film, show or video once any library has it.
@@ -1683,17 +2114,22 @@
     name.textContent = item.label;
     name.addEventListener("click", () => flashItem(item.el));
     row.append(name);
-    if (item.owned && tally.hrefs) row.append(createMarker(item.owned, item.artist ? tally.hrefs.artist : tally.hrefs, item.how, false, item.note));
-    if (item.download?.possible) row.append(createMaybeMarker(item.download.possible, false));
-    const links = item.download && !item.download.arr ? downloadLinks(tally.settings, item.download) : [];
-    if (item.download?.arr) row.append(createArrMarker(item.download.arr, false));
-    else if (links.length) row.append(createGetMarker(links, false, true));
+    if (tally.hrefs) {
+      const { owned, how, note, download, artist, label } = item;
+      const strip = createStrip({ owned, hrefs: artist ? tally.hrefs.artist : tally.hrefs, how, note, download, artist: artist ? label : "" }, false);
+      if (strip) row.append(strip);
+    }
     return row;
   }
 
-  const TALLY_STATES = [["have", "In your library", "Have"], ["coming", "On the way", "On the way"], ["unsure", "Not sure, maybe in Navidrome", "Not sure"], ["missing", "Not in your library", "Missing"], ["artist", "Artists in your library", "Artists"], ["otherArtist", "Artists not in your library", "Other artists"]];
+  // Each tab lists its states in this order and opens on the first that has items.
+  const TALLY_STATES = {
+    items: [["missing", "Missing"], ["coming", "On the way"], ["unsure", "Not sure"], ["have", "Have"]],
+    artists: [["otherArtist", "Missing"], ["artist", "Have"]],
+  };
+  const TALLY_NAMES = { music: "Albums", films: "Films and shows", videos: "Videos" };
 
-  // The list narrows by state, a search of the names, a library (in it or not) or watched state, and sorts by page order
+  // The list narrows by tab, state, a search of the names, a library (in it or not) or watched state, and sorts by page order
   // or name. "Copy list" copies what's shown, one per line as the page names it.
   function tallyView() {
     const query = tally.query.trim().toLowerCase();
@@ -1704,9 +2140,12 @@
       const has = field === "w" ? !!item.note?.watched : !!item.owned?.[field];
       return has !== negate;
     };
-    const items = [...tally.items.values()].filter(matches);
+    const items = [...tally.items.values()].filter((item) => item.artist === (tally.tab === "artists") && matches(item));
     if (tally.sort === "name") items.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base", numeric: true }));
-    return items;
+    const states = TALLY_STATES[tally.tab];
+    const counts = Object.fromEntries(states.map(([state]) => [state, items.filter((item) => item.state === state).length]));
+    const filter = tally.filter[tally.tab] || states.find(([state]) => counts[state])?.[0] || "all";
+    return { items, states, counts, filter, shown: filter === "all" ? items : items.filter((item) => item.state === filter) };
   }
 
   function tallyOptions(select, options, value) {
@@ -1714,24 +2153,24 @@
   }
 
   async function copyList(button) {
-    const text = tallyView().filter((item) => !tally.filter || item.state === tally.filter).map((item) => item.label).join("\n");
+    const text = tallyView().shown.map((item) => item.label).join("\n");
     try {
       await navigator.clipboard.writeText(text);
       button.textContent = "Copied";
     } catch {
       prompt("Copy the list:", text);
     }
-    setTimeout(() => (button.textContent = "Copy list"), 1500);
+    setTimeout(() => (button.textContent = `Copy ${tallyView().shown.length}`), 1500);
   }
 
-  // The search box, menus and copy button are built once and kept, so typing isn't interrupted as the page adds items.
-  function buildTallyTools(panel) {
-    const tools = document.createElement("div");
-    tools.className = "tools";
-    const search = document.createElement("input");
-    search.type = "search";
-    search.className = "search";
-    search.placeholder = "Search this page";
+  // The panel's controls are built once and kept, so typing isn't interrupted as the page adds items.
+  function buildTallyPanel(panel) {
+    setHtml(panel, `<div class="tabs"><button type="button" class="tab" data-tab="items"></button><button type="button" class="tab" data-tab="artists"></button><button type="button" class="gear" title="Library Badges settings" aria-label="Library Badges settings">⚙</button></div>
+      <div class="states"></div>
+      <div class="tools"><input type="search" class="search" placeholder="Search this page" aria-label="Search this page"><select class="library" aria-label="Show items in, or not in, one library"></select></div>
+      <div class="list"></div>
+      <div class="foot"><select class="sort" aria-label="Sort the list"></select><button type="button" class="copy" title="Copy the items shown, one per line"></button></div>`);
+    const search = panel.querySelector(".search");
     search.value = tally.query;
     let timer = null;
     search.addEventListener("input", () => {
@@ -1741,141 +2180,226 @@
         renderTallyList(panel);
       }, 150);
     });
-    for (const type of ["keydown", "keyup", "keypress"]) search.addEventListener(type, (event) => event.stopPropagation());
-    const library = document.createElement("select");
-    library.className = "library";
-    library.title = "Show items in, or not in, one library";
+    for (const type of ["keydown", "keyup", "keypress"]) {
+      search.addEventListener(type, (event) => {
+        if (event.key !== "Escape") event.stopPropagation();
+      });
+    }
+    for (const tab of panel.querySelectorAll(".tab")) {
+      tab.addEventListener("click", () => {
+        tally.tab = tab.dataset.tab;
+        renderTallyList(panel);
+        panel.querySelector(".list").scrollTop = 0;
+      });
+    }
+    panel.querySelector(".gear").addEventListener("click", () => {
+      toggleTally(false);
+      openSettings();
+    });
+    const library = panel.querySelector(".library");
     library.addEventListener("change", () => {
       tally.library = library.value;
       renderTallyList(panel);
     });
-    const sort = document.createElement("select");
-    sort.className = "sort";
-    sort.title = "Sort the list";
+    const sort = panel.querySelector(".sort");
     tallyOptions(sort, [["page", "Page order"], ["name", "A–Z"]], tally.sort);
     sort.addEventListener("change", () => {
       tally.sort = sort.value;
       renderTallyList(panel);
     });
-    const copy = document.createElement("button");
-    copy.type = "button";
-    copy.className = "chip copy";
-    copy.textContent = "Copy list";
-    copy.title = "Copy the items shown, one per line";
+    const copy = panel.querySelector(".copy");
     copy.addEventListener("click", () => copyList(copy));
-    const chips = document.createElement("div");
-    chips.className = "chips";
-    tools.append(search, library, sort, copy, chips);
-    const list = document.createElement("div");
-    list.className = "list";
-    panel.replaceChildren(tools, list);
   }
 
   function renderTallyList(panel) {
-    if (!panel.querySelector(".tools")) buildTallyTools(panel);
+    if (!panel.childElementCount) buildTallyPanel(panel);
+    if (panel.contains(card.anchor)) closeCard();
     const all = [...tally.items.values()];
+    const artists = all.filter((item) => item.artist);
+    const others = all.filter((item) => !item.artist);
+    if (!(tally.tab === "artists" ? artists : others).length) tally.tab = artists.length ? "artists" : "items";
+    for (const [tab, items, name, have] of [["items", others, TALLY_NAMES[tally.kind], "have"], ["artists", artists, "Artists", "artist"]]) {
+      const button = panel.querySelector(`.tab[data-tab="${tab}"]`);
+      button.hidden = !items.length;
+      button.setAttribute("aria-pressed", tally.tab === tab);
+      const total = document.createElement("b");
+      total.textContent = `${items.filter((item) => item.state === have).length}/${items.length}`;
+      button.replaceChildren(`${name} `, total);
+    }
     const present = new Set(all.flatMap((item) => Object.keys(item.owned || {})));
     const codes = Object.keys(SERVER_NAMES).filter((code) => present.has(code));
-    const watched = all.some((item) => item.note?.watched);
+    const watched = others.some((item) => item.note?.watched);
     const libraryOptions = [["", "Any library"], ...codes.flatMap((code) => [[code, `In ${SERVER_NAMES[code]}`], [`!${code}`, `Not in ${SERVER_NAMES[code]}`]]), ...(watched ? [["w", "Watched"], ["!w", "Not watched"]] : [])];
     if (!libraryOptions.some(([value]) => value === tally.library)) tally.library = "";
     tallyOptions(panel.querySelector(".library"), libraryOptions, tally.library);
 
-    const items = tallyView();
-    const counts = Object.fromEntries(TALLY_STATES.map(([state]) => [state, items.filter((item) => item.state === state).length]));
-    if (tally.filter && !counts[tally.filter] && !tally.query && !tally.library) tally.filter = "";
-    const chips = panel.querySelector(".chips");
-    chips.replaceChildren();
-    for (const [state, , chipName] of [["", "", "All"], ...TALLY_STATES]) {
-      if (state && !counts[state] && tally.filter !== state) continue;
+    let view = tallyView();
+    if (tally.filter[tally.tab] && !view.shown.length && !tally.query && !tally.library) {
+      tally.filter[tally.tab] = "";
+      view = tallyView();
+    }
+    const { items, states, counts, filter, shown } = view;
+    const chips = [...states, ["all", "All"]].filter(([state]) => state === "all" || counts[state] || filter === state).map(([state, name]) => {
       const chip = document.createElement("button");
       chip.type = "button";
-      chip.className = tally.filter === state ? "chip active" : "chip";
-      chip.textContent = state ? `${chipName} ${counts[state]}` : `${chipName} ${items.length}`;
+      chip.className = "state";
+      chip.dataset.state = state;
+      chip.setAttribute("aria-pressed", filter === state);
+      chip.textContent = `${name} ${state === "all" ? items.length : counts[state]}`;
       chip.addEventListener("click", () => {
-        tally.filter = state;
+        tally.filter[tally.tab] = state;
         renderTallyList(panel);
+        panel.querySelector(`.state[data-state="${state}"]`)?.focus();
       });
-      chips.append(chip);
-    }
+      return chip;
+    });
+    panel.querySelector(".states").replaceChildren(...chips);
 
     const list = panel.querySelector(".list");
-    const scrollTop = panel.scrollTop;
-    list.replaceChildren();
-    for (const [state, heading] of TALLY_STATES) {
-      const rows = items.filter((item) => item.state === state);
-      if (!rows.length || (tally.filter && tally.filter !== state)) continue;
-      const title = document.createElement("h4");
-      title.textContent = `${heading} (${rows.length})`;
+    const { scrollTop } = list;
+    const parts = [];
+    for (const [state, name] of states) {
+      const rows = shown.filter((item) => item.state === state);
+      if (!rows.length) continue;
+      if (filter === "all") {
+        const title = document.createElement("h4");
+        title.textContent = `${name} (${rows.length})`;
+        parts.push(title);
+      }
       const ul = document.createElement("ul");
       ul.append(...rows.map(tallyRow));
-      list.append(title, ul);
+      parts.push(ul);
     }
-    if (!list.childElementCount) {
+    if (!parts.length) {
       const empty = document.createElement("p");
       empty.className = "empty";
       empty.textContent = "Nothing matches.";
-      list.append(empty);
+      parts.push(empty);
     }
-    panel.scrollTop = scrollTop;
+    list.replaceChildren(...parts);
+    list.scrollTop = scrollTop;
+    const copy = panel.querySelector(".copy");
+    copy.disabled = !shown.length;
+    copy.textContent = `Copy ${shown.length}`;
     tally.rendered = tally.version;
   }
 
+  function tallyOutside(event) {
+    const path = event.composedPath();
+    if (!path.includes(tally.host) && !path.includes(card.host)) toggleTally(false);
+  }
+
+  function tallyEscape(event) {
+    if (event.key !== "Escape" || card.anchor) return;
+    event.stopPropagation();
+    toggleTally(false);
+    tally.host.shadowRoot.querySelector(".count").focus();
+  }
+
+  function toggleTally(open) {
+    tally.open = open;
+    const panel = tally.host.shadowRoot.querySelector(".panel");
+    panel.hidden = !open;
+    tally.host.shadowRoot.querySelector(".count").setAttribute("aria-expanded", open);
+    const listen = open ? "addEventListener" : "removeEventListener";
+    document[listen]("pointerdown", tallyOutside, true);
+    document[listen]("keydown", tallyEscape, true);
+    if (open) renderTallyList(panel);
+    else if (panel.contains(card.anchor)) closeCard();
+  }
+
+  // Bars pages keep at the bottom of the window, which the counter sits above.
+  const BOTTOM_BARS = '[data-testid="now-playing-bar"], .Root__now-playing-bar, ytd-miniplayer[active]';
+
+  function placeTally() {
+    if (!tally.host?.isConnected) return;
+    let bottom = 16;
+    for (const bar of document.querySelectorAll(BOTTOM_BARS)) {
+      const box = bar.getBoundingClientRect();
+      if (box.height && box.bottom > innerHeight - 40 && box.right > innerWidth - 80 && box.top < innerHeight) bottom = Math.max(bottom, innerHeight - box.top + 12);
+    }
+    bottom = `${Math.round(Math.min(bottom, innerHeight * 0.6))}px`;
+    if (tally.host.style.getPropertyValue("--bottom") !== bottom) tally.host.style.setProperty("--bottom", bottom);
+  }
+
+  function removeTally() {
+    if (!tally.host) return;
+    if (tally.open) toggleTally(false);
+    tally.host.remove();
+  }
+
   function renderTally() {
-    if (tally.settings?.displayCounter === "off" || tally.items.size < 8) return tally.host?.remove();
+    if (tally.settings?.displayCounter === "off" || tally.items.size < 8) return removeTally();
     if (!tally.host) {
       tally.host = document.createElement("div");
       tally.host.id = "library-badges-tally";
       const shadow = tally.host.attachShadow({ mode: "open" });
       setHtml(shadow, `<style>
-        :host { all: initial; position: fixed; right: 16px; bottom: 16px; z-index: 2147483646; }
+        :host { all: initial; position: fixed; right: 16px; bottom: var(--bottom, 16px); z-index: 2147483646; color-scheme: dark; }
         .count, .panel { font: 600 12px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: normal; text-align: left; }
-        .count { display: block; margin-left: auto; padding: 7px 12px; border-radius: 999px; background: rgba(21, 24, 33, 0.92); border: 1px solid #10b981;
-          color: #e5e7eb; cursor: pointer; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4); }
+        .count { display: flex; align-items: center; gap: 8px; margin-left: auto; min-height: 36px; padding: 0 13px 0 10px; border-radius: 999px; background: rgba(21, 24, 33, 0.92); border: 1px solid #10b981;
+          color: #e5e7eb; font-size: 13px; cursor: pointer; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4); }
         .count:hover { background: #1f2430; }
-        .count b { color: #10b981; }
-        .count i { font-style: normal; color: #fbbf24; }
-        .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0 2px; position: sticky; top: -4px; background: #151821; z-index: 1; }
-        .search { flex: 1 1 100%; box-sizing: border-box; padding: 5px 9px; border-radius: 6px; border: 1px solid #374151; background: #0c0d12; color: #e5e7eb; font: inherit; font-weight: 500; outline: none; }
-        .search:focus { border-color: #10b981; }
-        select { padding: 3px 6px; border-radius: 6px; border: 1px solid #374151; background: #0c0d12; color: #d1d5db; font: inherit; font-size: 11px; cursor: pointer; }
-        .chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
-        .empty { margin: 10px 0 4px; color: #9ca3af; font-weight: 500; }
-        .chip { all: unset; padding: 3px 9px; border-radius: 999px; border: 1px solid #374151; color: #d1d5db; font-size: 11px; cursor: pointer; }
-        .chip:hover { background: #1f2430; }
-        .chip.active { border-color: #10b981; color: #10b981; }
-        .chip.copy { margin-left: auto; }
-        .panel { width: 340px; max-height: 60vh; overflow-y: auto; margin-bottom: 8px; padding: 4px 12px 10px; border-radius: 10px;
+        .ring { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#10b981 var(--part, 0%), #374151 0); -webkit-mask: radial-gradient(circle, transparent 5px, #000 5.5px); mask: radial-gradient(circle, transparent 5px, #000 5.5px); }
+        .panel { display: flex; flex-direction: column; box-sizing: border-box; width: min(364px, calc(100vw - 32px)); max-height: min(60vh, calc(100vh - var(--bottom, 16px) - 60px)); margin-bottom: 8px; border-radius: 10px;
           background: #151821; border: 1px solid #374151; color: #e5e7eb; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
         .panel[hidden] { display: none; }
-        h4 { margin: 10px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #9ca3af; }
+        .panel > * { flex: none; padding: 0 12px; }
+        .tabs { display: flex; gap: 16px; border-bottom: 1px solid #2f3542; }
+        .tab, .gear, .state, .copy, li button { all: unset; cursor: pointer; }
+        .tab[hidden] { display: none; }
+        .tab { padding: 11px 0; color: #9ca3af; }
+        .tab b { color: #10b981; }
+        .tab[aria-pressed="true"] { color: #fff; box-shadow: 0 -2px #10b981 inset; }
+        .gear { margin-left: auto; padding: 6px 2px; color: #9ca3af; font-size: 17px; }
+        :is(.tab, .gear, .copy):hover { color: #fff; }
+        .states { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 8px; }
+        .state { padding: 6px 8px; border-radius: 6px; color: #b6bdc9; font-size: 11.5px; }
+        .state:hover { background: #1f2430; }
+        .state[aria-pressed="true"] { background: #283040; color: #fff; }
+        .tools { display: flex; gap: 6px; padding-top: 8px; padding-bottom: 8px; }
+        .search { flex: 1; min-width: 0; box-sizing: border-box; padding: 6px 9px; border-radius: 6px; border: 1px solid #374151; background: #0c0d12; color: #e5e7eb; font: inherit; font-weight: 500; }
+        select { max-width: 140px; padding: 3px 6px; border-radius: 6px; border: 1px solid #374151; background: #0c0d12; color: #d1d5db; font: inherit; font-size: 11px; cursor: pointer; }
+        .list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+        .empty { margin: 10px 0; color: #9ca3af; font-weight: 500; }
+        .foot { display: flex; align-items: center; justify-content: space-between; padding-top: 7px; padding-bottom: 7px; border-top: 1px solid #2f3542; }
+        .copy { padding: 5px 2px; color: #9ca3af; }
+        .copy:disabled { opacity: 0.5; cursor: default; }
+        h4 { margin: 10px 0 4px; font-size: 12px; color: #9ca3af; }
         ul { list-style: none; margin: 0; padding: 0; }
-        li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 0; border-top: 1px solid #1f2430; }
-        li button { all: unset; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; cursor: pointer; }
+        li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-top: 1px solid #1f2430; }
+        ul:first-child > li:first-child { border-top: none; }
+        li button { flex: 1; min-width: 0; padding: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
         li button:hover { color: #10b981; }
+        :is(button, input, select):focus-visible { outline: 2px solid #10b981; outline-offset: -2px; }
+        .count:focus-visible { outline-offset: 2px; }
         ${MARK_STYLE}
-        .lbm { flex: none; margin: 0 !important; box-shadow: none; }
-      </style><div class="panel" hidden></div><button type="button" class="count"></button>`);
-      const panel = shadow.querySelector(".panel");
-      shadow.querySelector(".count").addEventListener("click", () => {
-        tally.open = !tally.open;
-        panel.hidden = !tally.open;
-        if (tally.open) renderTallyList(panel);
-      });
+        .lbm.lbm { flex: none; margin: 0 !important; box-shadow: none; opacity: 1; }
+      </style><div class="panel" hidden></div><button type="button" class="count" aria-expanded="false"><span class="ring"></span><span class="number"></span></button>`);
+      shadow.querySelector(".count").addEventListener("click", () => toggleTally(!tally.open));
+      addEventListener("resize", placeTally);
     }
     if (!tally.host.isConnected) document.documentElement.append(tally.host);
+    placeTally();
     const items = [...tally.items.values()];
-    const owned = items.filter((item) => item.state === "have").length;
-    const coming = items.filter((item) => item.state === "coming").length;
-    const unsure = items.filter((item) => item.state === "unsure").length;
     const artists = items.filter((item) => item.artist);
-    const ownedArtists = artists.filter((item) => item.state === "artist").length;
     const others = items.length - artists.length;
-    const artistCount = artists.length ? `<b>${ownedArtists}</b> of ${plural(artists.length, "artist")}` : "";
-    const countHtml = !others ? `${artistCount} on this page in your library` : `<b>${owned}</b> of ${others} on this page in your library${artistCount ? ` · ${artistCount}` : ""}${coming ? ` · <i>${coming} on the way</i>` : ""}${unsure ? ` · <i>${unsure} not sure</i>` : ""}`;
-    if (countHtml !== tally.countHtml) {
-      tally.countHtml = countHtml;
-      setHtml(tally.host.shadowRoot.querySelector(".count"), countHtml);
+    const countOf = (state) => items.filter((item) => item.state === state).length;
+    const [have, coming, unsure, haveArtists] = ["have", "coming", "unsure", "artist"].map(countOf);
+    const [part, total] = others ? [have, others] : [haveArtists, artists.length];
+    const text = [
+      others ? `${have} of ${others} on this page in your library` : "",
+      artists.length ? `${haveArtists} of ${plural(artists.length, "artist")}${others ? "" : " on this page in your library"}` : "",
+      coming ? `${coming} on the way` : "",
+      unsure ? `${unsure} not sure` : "",
+    ].filter(Boolean).join(" · ");
+    if (text !== tally.countText) {
+      tally.countText = text;
+      const count = tally.host.shadowRoot.querySelector(".count");
+      count.title = text;
+      count.setAttribute("aria-label", text);
+      count.querySelector(".number").textContent = part;
+      count.querySelector(".ring").style.setProperty("--part", `${(100 * part) / total}%`);
     }
     if (tally.open && tally.rendered !== tally.version) renderTallyList(tally.host.shadowRoot.querySelector(".panel"));
   }
@@ -2058,6 +2582,7 @@
         countItem(slug, owned, { label: poster.dataset.itemName, el: holder, how, note });
         renderTally();
         placeMarker(holder, owned, hrefs, how, holder, note);
+        placeGet(holder, wantsDownload("films", found.group, film), holder);
       };
       const markMissing = () => {
         const download = wantsDownload("films", null, film);
@@ -2082,22 +2607,28 @@
   }
 
   // Marks one link: in the corner when it wraps (or overlays) a cover or poster, otherwise right after the link text.
+  // The strip placed for each link, so the ↓ joins the icons of the libraries that have the item.
+  const strips = new WeakMap();
+
+  function placeStrip(link, info, poster, old = null) {
+    const marker = createStrip(info, !!poster);
+    if (!marker) return;
+    strips.set(link, { marker, info });
+    if (!old) return attachMarker(link, marker, poster);
+    marker.style.cssText = old.style.cssText;
+    marker.addEventListener("click", (event) => event.stopPropagation());
+    old.replaceWith(marker);
+  }
+
   function placeMarker(link, owned, hrefs, how, poster = coverOf(link) ? link : null, note = null) {
-    attachMarker(link, createMarker(owned, hrefs, how, !!poster, note), poster);
+    placeStrip(link, { owned, hrefs, how, note }, poster);
     if (poster && tally.settings?.displayDim === "on" && inLibrary(owned)) poster.classList.add("lbm-dimmed");
   }
 
-  // A possible Navidrome match goes in front of the ↓, so a cover holds at most two markers.
   function placeGet(link, download, poster = coverOf(link) ? link : null) {
-    if (download?.arr) return attachMarker(link, createArrMarker(download.arr, !!poster), poster);
-    const links = download ? downloadLinks(tally.settings, download) : [];
-    if (links.length) {
-      const marker = createGetMarker(links, !!poster);
-      if (download.possible) marker.prepend(maybeLink(download.possible));
-      attachMarker(link, marker, poster);
-    } else if (download?.possible) {
-      attachMarker(link, createMaybeMarker(download.possible, !!poster), poster);
-    }
+    const placed = strips.get(link);
+    const old = placed?.marker.isConnected ? placed : null;
+    if (download) placeStrip(link, { ...old?.info, download }, poster, old?.marker);
   }
 
   // Corner icons go first in the cover, absolutely positioned without offsets, so they sit at its top-left corner
@@ -2129,34 +2660,15 @@
   // Albums get the ↓ while Navidrome (where downloads land) doesn't have them, films and shows while no library has
   // them. A film or show Radarr or Sonarr already has gets that service's icon instead, since it's on its way.
   // An album Navidrome probably has under another credit or title also carries that possible match. With the ↓ turned
-  // off, only the possible match is kept.
+  // off, only the possible match is kept. An item that needs no ↓ keeps its name, for the hover card.
   function wantsDownload(kind, group, item) {
     const s = tally.settings;
     if (!s || !item) return null;
     const missing = kind === "music" && navidrome.configured(s) ? !group?.n : !orderedOwned(group, kind);
-    if (!missing || (kind !== "music" && kind !== "films")) return null;
+    if (!missing || (kind !== "music" && kind !== "films")) return { kind, item, arr: null, possible: null, hidden: true };
     const possible = kind === "music" && navidrome.configured(s) && markerIndex ? possibleAlbum(markerIndex, item) : null;
     const hidden = s.displayGet === "off";
-    if (hidden && !possible) return null;
     return { kind, item, arr: kind === "films" && !hidden ? arrEntry(item) : null, possible, hidden };
-  }
-
-  function maybeLink(group) {
-    const link = document.createElement("a");
-    link.className = "lbm-maybe-link";
-    link.href = tally.hrefs?.n?.(group.n) || "";
-    link.target = "_blank";
-    link.rel = "noopener";
-    link.title = `Not sure: Navidrome may have this as "${group._}". Open it to check.`;
-    link.append(iconSvg("n"), "?");
-    return link;
-  }
-
-  function createMaybeMarker(group, poster) {
-    const marker = document.createElement("span");
-    marker.className = poster ? "lbm lbm-maybe lbm-poster" : "lbm lbm-maybe";
-    marker.append(maybeLink(group));
-    return marker;
   }
 
   // What Radarr and Sonarr already have, by TMDB, IMDb or TVDB ID and by title and year, as [code, title slug,
@@ -2219,18 +2731,12 @@
     return null;
   }
 
-  function createArrMarker([code, slug, monitored], poster) {
-    const s = tally.settings;
-    const marker = document.createElement("span");
-    marker.className = `lbm lbm-arr${monitored ? "" : " lbm-unmonitored"}${poster ? " lbm-poster" : ""}`;
-    const link = document.createElement("a");
-    link.href = code === "r" ? `${s.radarrUrl}/movie/${slug}` : `${s.sonarrUrl}/series/${slug}`;
-    link.target = "_blank";
-    link.rel = "noopener";
-    link.title = `In ${SERVER_NAMES[code]}, ${monitored ? "monitored and waiting to download" : "not monitored"}`;
-    link.append(iconSvg(code));
-    marker.append(link);
-    return marker;
+  function arrLink(s, [code, slug]) {
+    return code === "r" ? `${s.radarrUrl}/movie/${slug}` : `${s.sonarrUrl}/series/${slug}`;
+  }
+
+  function arrState([, , monitored, have, total]) {
+    return have !== undefined && total > 0 ? `${have}/${total} episodes${monitored ? "" : ", not monitored"}` : monitored ? "monitored" : "not monitored";
   }
 
   // Where a missing item can be downloaded or added, the chosen default first. Albums carry their artists, title and
@@ -2239,80 +2745,13 @@
     if (!s || hidden) return [];
     if (kind === "music") {
       const album = { artists: item.artists || [], title: item.title, deezerIds: item.deezerIds || [], tidalIds: item.tidalIds || [] };
-      const preferred = s.musicDownloader || "d";
-      return otherDownloaders(s, configuredCodes(s, [["d", deemix], ["t", tidarr], ["k", slskd], ["c", bandcamp]]))
-        .sort((a, b) => (b === preferred) - (a === preferred))
+      return albumDownloaders(s)
         .map((code) => ({ code, href: SERVERS[code].link(s, album), title: code === "k" ? "Open slskd's search page" : `${code === "c" ? "Buy" : "Download"} "${albumQuery(album)}" with ${SERVER_NAMES[code]}` }));
     }
     const links = [];
     if (item.type !== "tv" && radarr.configured(s)) links.push({ code: "r", href: radarrAddLink(s, item), title: `Add "${item.title}" in Radarr` });
     if (item.type !== "movie" && sonarr.configured(s)) links.push({ code: "o", href: sonarr.link(s, item, null), title: `Add "${item.title}" in Sonarr` });
     return links;
-  }
-
-  // The ↓ opens the first link; ▾ lists the others. The counter's list shows every link instead.
-  function createGetMarker(links, poster, expanded = false) {
-    const marker = document.createElement("span");
-    marker.className = poster ? "lbm lbm-get lbm-poster" : "lbm lbm-get";
-    const anchor = (link, text) => {
-      const a = document.createElement("a");
-      a.href = link.href;
-      a.target = "_blank";
-      a.rel = "noopener";
-      a.title = link.title;
-      a.append(...(text ? [text] : []), iconSvg(link.code));
-      if (link.code === "r" || link.code === "o") a.addEventListener("click", expireArrItems);
-      return a;
-    };
-    if (expanded) {
-      marker.append("↓", ...links.map((link) => anchor(link)));
-      return marker;
-    }
-    marker.append(anchor(links[0], "↓"));
-    if (links.length > 1) {
-      const more = document.createElement("button");
-      more.type = "button";
-      more.className = "lbm-more";
-      more.textContent = "▾";
-      more.title = "Other downloaders";
-      const menu = document.createElement("span");
-      menu.className = "lbm-menu";
-      for (const link of links.slice(1)) {
-        const a = anchor(link);
-        a.append(SERVER_NAMES[link.code]);
-        menu.append(a);
-      }
-      more.addEventListener("click", (event) => {
-        event.preventDefault();
-        if (openMenu === menu) return closeMenu();
-        openGetMenu(menu, more);
-      });
-      marker.append(more);
-    }
-    return marker;
-  }
-
-  // List rows and cards often clip their overflow, so the open menu sits on the page body, fixed under its ▾.
-  let openMenu = null;
-  function openGetMenu(menu, button) {
-    closeMenu();
-    const box = button.getBoundingClientRect();
-    menu.style.top = `${box.bottom + 4}px`;
-    menu.style.left = `${box.left}px`;
-    document.body.append(menu);
-    menu.style.left = `${Math.max(4, Math.min(box.left, innerWidth - menu.offsetWidth - 4))}px`;
-    openMenu = menu;
-    document.addEventListener("click", closeMenu);
-    addEventListener("scroll", closeMenu, true);
-    addEventListener("resize", closeMenu);
-  }
-
-  function closeMenu() {
-    openMenu?.remove();
-    openMenu = null;
-    document.removeEventListener("click", closeMenu);
-    removeEventListener("scroll", closeMenu, true);
-    removeEventListener("resize", closeMenu);
   }
 
   // Discogs names artists with a number for disambiguation ("Tinashe (2)") and an asterisk for name variations.
@@ -2549,7 +2988,7 @@
       const note = owned ? { albums: found.artist.c } : null;
       if (!transient) countItem(`artist:${key}`, owned, { label: name, el: item, how: found?.how, note, artist: true });
       if (!owned) continue;
-      const marker = createArtistMarker(createMarker(owned, hrefs.artist, found.how, false, note));
+      const marker = createArtistMarker(createStrip({ owned, hrefs: hrefs.artist, how: found.how, note, artist: name }, false));
       attachMarker(link, marker, null);
       const box = getComputedStyle(marker.parentElement);
       if (/flex|grid/.test(box.display)) {
@@ -3057,7 +3496,10 @@
       const label = renderer?.querySelector("#video-title, h3, .yt-lockup-metadata-view-model__title")?.textContent.trim() || link.title || video;
       const note = owned ? ownedNote("videos", group, null) : null;
       if (!preview) countItem(video, owned, { label, el: link, how: "video ID", note });
-      if (owned) placeMarker(link, owned, hrefs, "video ID", poster, note);
+      if (owned) {
+        placeMarker(link, owned, hrefs, "video ID", poster, note);
+        placeGet(link, wantsDownload("videos", group, { title: label }), poster);
+      }
     }
   }
 
@@ -3091,7 +3533,7 @@
     if (scan && !document.getElementById("library-badges-marks")) {
       const style = document.createElement("style");
       style.id = "library-badges-marks";
-      style.textContent = MARK_STYLE + (s.displayListIcons === "off" ? ".lbm:not(.lbm-get):not(.lbm-arr) { display: none !important; }" : "");
+      style.textContent = MARK_STYLE + (s.displayListIcons === "off" ? ".lbm:not(.lbm-get), .lbm-have, .lbm-have + .lbm-sep { display: none !important; }" : "");
       document.head.append(style);
     }
 
@@ -3148,32 +3590,38 @@
   // ---------------------------------------------------------------------------
   const STYLE = `
     :host { all: initial; display: block; }
-    .row { display: flex; flex-wrap: wrap; gap: 8px 10px; padding: 10px 0 14px; font: 600 12px/1 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0 14px; font: 600 12px/1 system-ui, -apple-system, "Segoe UI", sans-serif; }
     .row.artist { padding: 6px 0 10px; }
     .row.narrow { gap: 6px; }
-    .row.narrow .note { display: none; }
-    a { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 9px; border-radius: 999px; border: 1px solid #4b5563;
-      background: #151821; color: #e5e7eb; text-decoration: none; white-space: nowrap; cursor: default; }
-    a[href] { cursor: pointer; }
-    a[href]:hover { background: #1f2430; }
+    .row.narrow :is(.note, .name) { display: none; }
+    .row.narrow .group { flex-wrap: wrap; padding: 0 3px 0 8px; border-radius: 14px; }
+    .row.narrow .group a { padding: 0 4px !important; }
+    .group { display: inline-flex; align-items: center; min-height: 28px; box-sizing: border-box; padding: 0 4px 0 11px; gap: 2px; border-radius: 999px; border: 1px solid #4b5563;
+      background: #151821; color: #9ca3af; letter-spacing: normal; white-space: nowrap; }
+    .group a { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 7px; border-radius: 999px; color: #e5e7eb; text-decoration: none; white-space: nowrap; }
+    .group a[href]:hover { background: #283040; }
+    a:focus-visible, button:focus-visible { outline: 2px solid #10b981; outline-offset: 1px; }
     svg { width: 14px; height: 14px; flex: none; }
-    .mark { font-weight: 700; }
-    .note { font-weight: 500; color: #9ca3af; }
+    .note { padding-right: 7px; font-weight: 500; line-height: 1.3; color: #9ca3af; white-space: normal; }
+    .pill { padding: 0 11px; }
+    .pill a { padding: 0; }
+    .pill a[href]:hover { background: none; color: #fff; }
+    .pill .note { padding: 0; }
+    .first { margin-right: 3px; padding-right: 9px !important; }
+    .first:not(:last-child) { border-right: 1px solid #374151; border-radius: 999px 0 0 999px; }
     .checking { opacity: 0.7; }
-    .owned { border-color: #10b981; }
-    .owned .mark { color: #10b981; }
-    .missing { color: #9ca3af; }
+    .owned { border-color: #10b981; background: #10291f; color: #e5e7eb; }
+    .owned .note { color: #a7b9b1; }
     .missing svg { filter: grayscale(1); opacity: 0.6; }
-    .action { border-style: dashed; border-color: #6b7280; }
-    .action .mark { color: #9ca3af; }
-    .error { border-color: #f87171; }
-    .error .mark { color: #f87171; }
-    .maybe { border-style: dashed; border-color: #fbbf24; }
-    .maybe .mark { color: #fbbf24; }
+    .missing a:hover svg { filter: none; opacity: 1; }
+    .error { border-color: #f87171; color: #f87171; }
+    .maybe { border-style: dashed; border-color: #fbbf24; color: #fbbf24; }
+    .setup { font: inherit; padding: 0 12px; color: #e5e7eb; cursor: pointer; border-color: #10b981; }
   `;
-  const MARKS = { checking: "…", owned: "✓", maybe: "?", missing: "✕", action: "↗", error: "!" };
+  const BADGE_GROUPS = [["owned", "In library"], ["maybe", "Not sure"], ["checking", "Checking"], ["missing", "Not in"], ["error", "Error"], ["action", "Get"]];
+  const BADGE_VERBS = { owned: "Open", maybe: "Check", missing: "Search", action: "Open" };
 
-  function createBadgeRow(anchor, position = "afterend", hostId = "library-badges") {
+  function createBadgeHost(anchor, position, hostId) {
     document.getElementById(hostId)?.remove();
     const host = document.createElement("div");
     host.id = hostId;
@@ -3184,48 +3632,87 @@
     row.className = "row";
     shadow.append(style, row);
     anchor.insertAdjacentElement(position, host);
+    return row;
+  }
 
-    return (code, label = SERVER_NAMES[code]) => {
-      const pill = document.createElement("a");
-      row.append(pill);
-      const set = (state, { href = null, title = "", note = "" } = {}) => {
-        const mark = document.createElement("span");
-        mark.className = "mark";
-        mark.textContent = MARKS[state];
-        const parts = [...(code ? [iconSvg(code)] : []), label];
-        if (note) {
-          const span = document.createElement("span");
-          span.className = "note";
-          span.textContent = note;
-          parts.push(span);
+  // Badges are grouped by answer: the libraries that have the item, those that don't, and where to get it. Radarr and
+  // Sonarr keep a badge of their own for their state.
+  function createBadgeRow(anchor, position = "afterend", hostId = "library-badges") {
+    const row = createBadgeHost(anchor, position, hostId);
+    const badges = [];
+    const badgeLink = (badge) => {
+      const link = outLink(badge.href, badge.title);
+      link.append(iconSvg(badge.code));
+      return link;
+    };
+    const noteOf = (text) => {
+      const note = document.createElement("span");
+      note.className = "note";
+      note.textContent = text;
+      return note;
+    };
+    const render = () => {
+      if (row.contains(card.anchor)) closeCard();
+      const parts = [];
+      for (const [state, name] of BADGE_GROUPS) {
+        const group = badges.filter((badge) => badge.state === state && !badge.own);
+        if (!group.length) continue;
+        const box = document.createElement("span");
+        box.className = `group ${state}`;
+        box.setAttribute("role", "group");
+        box.append(name);
+        group.forEach((badge, i) => {
+          const link = badgeLink(badge);
+          if (state === "action" && !i) {
+            const label = document.createElement("span");
+            label.className = "name";
+            label.textContent = SERVER_NAMES[badge.code];
+            link.className = "first";
+            link.append(label);
+          }
+          box.append(link);
+          // Libraries that say the same thing share one note, after the last of them.
+          if (state !== "action" && badge.note && group[i + 1]?.note !== badge.note) box.append(noteOf(badge.note));
+        });
+        if (state !== "checking") {
+          attachCard(box, () => ({
+            sections: [group.map(({ code, href, note, title, verb }) => ({ code, href, state, verb: verb || BADGE_VERBS[state], detail: state === "maybe" || state === "error" ? title : state === "action" ? "" : note }))],
+            foot: state === "owned" && group[0].how ? `Matched by ${group[0].how}` : "",
+          }));
         }
-        pill.className = state;
-        pill.replaceChildren(...parts, mark);
-        pill.title = title;
-        if (href) {
-          pill.href = href;
-          pill.target = "_blank";
-          pill.rel = "noopener";
-        } else {
-          pill.removeAttribute("href");
-        }
+        parts.push(box);
+      }
+      for (const badge of badges.filter(({ own }) => own)) {
+        const box = document.createElement("span");
+        box.className = `group pill ${badge.state}`;
+        const link = badgeLink(badge);
+        link.title = badge.title;
+        link.append(SERVER_NAMES[badge.code], ...(badge.note ? [noteOf(badge.note)] : []));
+        if (badge.state !== "error") link.addEventListener("click", expireArrItems);
+        box.append(link);
+        parts.push(box);
+      }
+      row.replaceChildren(...parts);
+    };
+    return (code) => {
+      const badge = { code, own: code === "r" || code === "o", state: "checking", href: null, title: `Checking ${SERVER_NAMES[code]}…`, note: "", how: "", verb: "" };
+      badges.push(badge);
+      render();
+      return (state, { href = null, title = "", note = "", how = "", verb = "" } = {}) => {
+        Object.assign(badge, { state, href, title, note, how, verb });
+        render();
       };
-      set("checking", { title: `Checking ${label}…` });
-      set.pill = pill;
-      return set;
     };
   }
 
   function showSetup(anchor) {
-    const set = createBadgeRow(anchor)(null, "Library Badges");
-    set("checking", { href: "#", title: "No servers are configured yet. Click to open the settings." });
-    set.pill.className = "owned";
-    set.pill.textContent = "⚙ Set up Library Badges";
-    set.pill.removeAttribute("target");
-    set.pill.addEventListener("click", (event) => {
-      event.preventDefault();
-      openSettings();
-    });
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "group setup";
+    button.textContent = "⚙ Set up Library Badges";
+    button.title = "No servers are configured yet. Click to open the settings.";
+    button.addEventListener("click", openSettings);
+    createBadgeHost(anchor, "afterend", "library-badges").append(button);
   }
 
   function configuredCodes(s, list) {
@@ -3236,7 +3723,7 @@
   // Spotify albums and every service grouped with it; otherwise artist and title decide.
   function runAlbumPage(s, album, scan) {
     const libraries = configuredCodes(s, INDEX_SOURCES.music);
-    const downloads = otherDownloaders(s, configuredCodes(s, [["d", deemix], ["t", tidarr], ["k", slskd], ["c", bandcamp]]));
+    const downloads = albumDownloaders(s);
     if (!libraries.length && !downloads.length) return showSetup(album.anchor);
 
     const addBadge = createBadgeRow(album.anchor, album.position);
@@ -3245,7 +3732,7 @@
       const exact = (code === "d" && album.deezerIds[0]) || (code === "t" && album.tidalIds[0]);
       addBadge(code)("action", {
         href: SERVERS[code].link(s, album),
-        note: exact ? "album" : "search",
+        verb: code === "k" ? "Open" : exact ? "Open album" : "Search",
         title: code === "k" ? "Open slskd's search page" : `Open ${exact ? "the album" : `a search for "${albumQuery(album)}"`} in ${SERVER_NAMES[code]} to ${code === "c" ? "buy" : "download"} it`,
       });
     }
@@ -3262,13 +3749,13 @@
         if (index.errors[code]) {
           set("error", { title: `${name}: ${index.errors[code]}` });
         } else if (group?.[code]) {
-          set("owned", { href: hrefs[code](group[code]), title: `In ${name} (matched by ${how})` });
+          set("owned", { href: hrefs[code](group[code]), how, title: `In ${name} (matched by ${how})` });
         } else if (code === "n" && (possible = possibleAlbum(index, album))) {
           set("maybe", { href: hrefs.n(possible.n), title: `Not sure: Navidrome may have this as "${possible._}". Click to open it and check.` });
         } else {
           const query = code === "n" ? album.title : albumQuery(album);
           const href = code === "s" && album.spotifyIds[0] ? `https://open.spotify.com/album/${album.spotifyIds[0]}` : SEARCH[code](s, query);
-          set("missing", { href, title: `Not found in ${name}. Click to ${code === "s" && album.spotifyIds[0] ? "open the album on Spotify" : `search ${name} for "${query}"`}.` });
+          set("missing", { href, verb: code === "s" && album.spotifyIds[0] ? "Open" : "", title: `Not found in ${name}. Click to ${code === "s" && album.spotifyIds[0] ? "open the album on Spotify" : `search ${name} for "${query}"`}.` });
         }
       }
     });
@@ -3279,7 +3766,7 @@
   // what fills them in from the index.
   function showArtistBadges(s, page, hostId = "library-badges") {
     const libraries = configuredCodes(s, INDEX_SOURCES.music);
-    const downloads = otherDownloaders(s, configuredCodes(s, [["d", deemix], ["t", tidarr], ["k", slskd], ["c", bandcamp]]));
+    const downloads = albumDownloaders(s);
     if (!libraries.length && !downloads.length) return null;
 
     // Searches use the localized name alone.
@@ -3297,7 +3784,7 @@
     for (const code of downloads) {
       addBadge(code)("action", {
         href: SERVERS[code].link(s, { ...page, artists: [query] }),
-        note: "search",
+        verb: code === "k" ? "Open" : "Search",
         title: code === "k" ? "Open slskd's search page" : `Open a search for "${query}" in ${SERVER_NAMES[code]}`,
       });
     }
@@ -3312,9 +3799,9 @@
         } else if (id && found.unsure) {
           set("maybe", { href: hrefs.artist[code](id), note, title: `Not sure: ${server} has an artist by this name, but your files are tagged with another artist's MusicBrainz ID. Click to open it and check.` });
         } else if (id) {
-          set("owned", { href: hrefs.artist[code](id), note, title: `In ${server} (${note ? `${note}, ` : ""}matched by ${found.how})` });
+          set("owned", { href: hrefs.artist[code](id), note, how: found.how, title: `In ${server} (${note ? `${note}, ` : ""}matched by ${found.how})` });
         } else if (code === "s" && page.spotifyIds[0]) {
-          set("missing", { href: hrefs.artist.s(page.spotifyIds[0]), title: "Not found in Spotify. Click to open the artist on Spotify." });
+          set("missing", { href: hrefs.artist.s(page.spotifyIds[0]), verb: "Open", title: "Not found in Spotify. Click to open the artist on Spotify." });
         } else {
           set("missing", { href: ARTIST_SEARCH[code](s, query), title: `Not found in ${server}. Click to search ${server} for "${query}".` });
         }
@@ -3393,7 +3880,7 @@
     const name = SERVER_NAMES[code];
     const title = `In ${name} (matched by ${how})`;
     const href = hrefFor(id);
-    set("owned", { href, title });
+    set("owned", { href, how, title });
     const details = s.displayDetails === "off" ? null : await SERVERS[code].details(s, id).catch(() => null);
     if (!details) return null;
     const parts = details.episodes !== undefined
@@ -3402,7 +3889,7 @@
     if (details.watched) parts.push("watched");
     if (details.watched && film?.slug && letterboxd.configured(s) && !(await letterboxd.logged(s, film.slug).catch(() => true))) parts.push("not logged on Letterboxd");
     const note = parts.filter(Boolean).join(" · ");
-    set("owned", { href, title: `${title}${note ? `: ${note}` : ""}`, note });
+    set("owned", { href, how, title: `${title}${note ? `: ${note}` : ""}`, note });
     return details;
   }
 

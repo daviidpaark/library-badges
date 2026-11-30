@@ -5,6 +5,24 @@ All notable changes to `library-badges` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-11-30
+
+### Changed
+- **Item pages:** Badges are grouped by answer: the libraries that have the item, those that don't, and where to get it, with your default downloader first.
+- **List pages:** Each item has one mark instead of up to two boxes, with slightly larger icons. The ↓ on items no library has is dimmed until you point at them.
+- **Hover card:** Resting the mouse on a mark or badge group (or tapping it, or pressing the down arrow) opens a card that names every library and downloader with its link. It replaces the browser tooltips and the ▾ menu. On touch screens a first tap now opens the card instead of the link.
+- **Counter:** Shows just the number you have, with a ring for the share of the page, and the full count on hover.
+- **Page list:** Albums and artists have their own tabs, the list opens on what's missing, and it links to the settings.
+- **Settings:** Services are in a sidebar with a status dot each and a Test all button, the display options come first, and import, export and the index refresh are there too.
+
+### Fixed
+- **Settings:** Closing the window with Escape or a click outside no longer drops unsaved changes.
+- **Settings:** The downloaders' and Radarr's descriptions say where they're actually linked.
+- **Library gaps:** The lists link to where you have each item and can be searched and copied.
+- **Page list:** Escape or a click elsewhere closes it.
+- **Counter:** It sits above Spotify's player bar and YouTube's miniplayer instead of on them.
+- **Keyboard:** Buttons and links show which one has focus.
+
 ## [0.1.13] - 2026-11-30
 
 ### Added

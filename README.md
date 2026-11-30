@@ -2,9 +2,9 @@
 
 A userscript (and [Spotify desktop extension](#spotify-desktop-app)) that shows, while you browse music sites, Spotify, Letterboxd and YouTube, whether you already have an album, artist, film or video in your self-hosted libraries, and gets you to it or to a download in one click.
 
-- **Item pages** (an album, artist, film or video) get a row of badges under the title: one per library, with details such as quality or watched state.
+- **Item pages** (an album, artist, film or video) get a row of badges under the title: the libraries that have it, those that don't and where to get it, with details such as quality or watched state.
 - **List pages** (charts, discographies, filmographies, watchlists, feeds, search results) mark every item: library icons for what you have, the Radarr or Sonarr icon for what's on its way, and a ↓ download button for what you're missing.
-- A **counter** in the corner sums up the page, for example "34 of 40 on this page in your library · 3 on the way", and lists the items.
+- A **counter** in the corner shows how many of the page's items you have, and lists them all.
 
 Libraries: Navidrome, Plex, Jellyfin, Spotify (through [spicetify-library](https://github.com/daviidpaark/spicetify-library)). Downloads and requests: Radarr, Sonarr, Deemix, Tidarr, slskd and Bandcamp. Nothing is ever requested, downloaded or bought automatically; every link opens the right page, where you start it yourself.
 
@@ -71,17 +71,17 @@ Your own Deemix and Tidarr get badges too, so you can see what you already have 
 
 ## Item pages
 
-Each configured library gets a badge under the title:
+Your services are grouped under the title. Hover a group (or tap it, or press the down arrow on one of its icons) for a card that names each service and what its link does.
 
-| Badge | Meaning |
+| Group | Meaning |
 | --- | --- |
-| **✓** green outline | In that library. Click to open it in its player. |
-| **?** amber, dashed | Navidrome only. Not sure: Navidrome probably has it under another credit or title (see [Not sure](#not-sure)). Click to open that album and check. |
-| **✕** grey | Not found. Click to search that library, in case it's there under another name. The Spotify badge opens the album on Spotify when the page links it. |
-| **↗** dashed outline | A link to download, add or buy it (see below). |
-| **!** red outline | The server couldn't be reached or refused the request. Hover for the reason. |
+| **In library**, green | The libraries that have it. Click an icon to open it there. |
+| **Not sure**, amber, dashed | Navidrome only: Navidrome probably has it under another credit or title (see [Not sure](#not-sure)). Click to open that album and check. |
+| **Not in**, grey | Not found there. Click an icon to search that library, in case it's there under another name. The Spotify badge opens the album on Spotify when the page links it. |
+| **Get** | Links to download or buy it, your default downloader first (see below). Radarr and Sonarr have a badge of their own, with their state. |
+| **Error**, red | The server couldn't be reached or refused the request. Hover for the reason. |
 
-Owned items add details to their badge:
+Owned items add details after their library's icon (libraries that say the same share them):
 
 - **Artists:** how many of their albums that library has. An artist is in a library that has an album credited to them, or on Spotify one you follow ("followed" when you have none of their albums saved).
 - **Films:** quality, size, whether you've watched it, and for a foreign-language film its audio language and whether English subtitles are there, for example "1080p · 11.3 GB · Japanese audio · EN subs · watched". On Letterboxd, with your username set, a film you've watched but haven't logged is noted as "not logged on Letterboxd".
@@ -96,29 +96,35 @@ Download and request links show whether or not you have the item, so every servi
 
 ## List pages
 
-Every item on a list page gets one of these marks, in the corner of its cover or poster, or after its title when the cover is too small:
+Every item on a list page gets one mark, in the corner of its cover or poster, or after its title when the cover is too small. An item can have several of these parts, split by a line:
 
 | Mark | Meaning |
 | --- | --- |
 | Library icons | You have it. Click an icon to open it there. Films, shows and videos you've watched add a green **✓**; a show Sonarr says is missing episodes adds how many you have, such as "50/62". |
 | Radarr or Sonarr icon, dashed | Not in your library yet, but Radarr or Sonarr has it, so it's on its way. Dimmed when it isn't monitored. Needs the service's API key. |
 | Navidrome icon and **?**, amber, dashed | Not sure: Navidrome probably has it under another credit or title (see [Not sure](#not-sure)). Click to open that album and check. It sits in front of the ↓ when there is one. |
-| **↓**, dashed | Missing. Opens it in your default downloader; **▾** next to it lists the others. Albums use Deemix, Tidarr, slskd or Bandcamp, films Radarr, shows Sonarr. Letterboxd posters offer both Radarr and Sonarr, since they don't say which an item is. |
+| **↓** and an icon | Missing. Opens it in your default downloader. Dimmed on items no library has until you point at them. Albums use Deemix, Tidarr, slskd or Bandcamp, films Radarr, shows Sonarr. Letterboxd posters offer both Radarr and Sonarr, since they don't say which an item is. |
 
 Artists are marked wherever a page lists them: search results, band members, related artists, artist cards, beside the albums in charts and other lists, and in Spotify playlists and Liked Songs (not counted, since Spotify only loads the rows in view), where the album column also marks the albums you have. Their icons always go next to the name. Only artists in your libraries get icons; hover one for how many of their albums it has. Having some albums doesn't mean having them all, so artists get no ↓. On artist pages the badges sit under the name (on Bandcamp, under the Follow button in the sidebar, beside the artist's own albums too). Bandcamp labels get no artist badges. Search suggestions on Discogs and Spotify are marked as well, but not counted.
 
 Albums you have elsewhere but not in Navidrome, where downloads land, get both their library icons and the ↓.
 
-The **counter** in the bottom-right corner shows how many items on the page you have and how many are on the way (items Radarr or Sonarr has but doesn't monitor count as missing). An album counts as yours once it's in Navidrome, where downloads land; one you only have elsewhere counts as missing, with its library icons in the list. Films, shows and videos count when any library has them. Artists are counted and listed separately, the same way as albums. On a Letterboxd director's, actor's or list page, that's how complete it is in your library. Click it to list the page's items, grouped as in your library, on the way, not sure and missing:
+Rest the mouse on a mark for its **card**: every library, to open the item or search for it, and every downloader. On a touch screen the first tap opens the card, and links are tapped there; on a keyboard, the down arrow opens it.
 
+The **counter** in the bottom-right corner shows how many items on the page you have (hover it for the full count, with how many are on the way or not sure; items Radarr or Sonarr has but doesn't monitor count as missing). It moves up above Spotify's player and YouTube's miniplayer. An album counts as yours once it's in Navidrome, where downloads land; one you only have elsewhere counts as missing, with its library icons in the list. Films, shows and videos count when any library has them. Artists count separately, and the counter shows theirs on pages that only list artists. On a Letterboxd director's, actor's or list page, that's how complete it is in your library. Click it to list the page's items, starting with the missing ones; Escape or a click elsewhere closes the list:
+
+- **Tabs** switch between the page's albums (or films or videos) and its artists.
+- The buttons under them show one group: missing, on the way, not sure, the ones you have, or all. Their counts follow the search and menu.
 - **Search** narrows the list to names containing what you type.
 - The **library menu** shows only items in, or not in, one library (for example "Not in Navidrome" for what to download), or on film pages what you have or haven't watched.
 - Sort by **page order** or **A–Z**.
-- The buttons under the search show one group, with counts that follow the search and menu.
-- **Copy list** copies exactly what's shown, one per line as the page names it (for example "Artist – Album" or "Title (Year)"), for pasting into a search.
+- **Copy** copies exactly what's shown, one per line as the page names it (for example "Artist – Album" or "Title (Year)"), for pasting into a search.
 - Click a name to scroll to it on the page; it flashes an outline so it's easy to spot.
+- **⚙** opens the settings.
 
 ## Settings
+
+A dot beside each service shows whether it's off (hollow), set up (grey), connected (green) or failing its test (red); **Test all** tests every service at once. Closing with unsaved changes asks you to save or discard them.
 
 | Section | Fields | Notes |
 | --- | --- | --- |
@@ -136,8 +142,8 @@ Leave a service empty to turn it off. Saved passwords, tokens and API keys show 
 
 You can use download or request links without configuring a library; ownership badges require a configured library.
 
-- **Library gaps**, at the bottom of the settings, lists what each library is missing compared with the others, for example albums in Navidrome that aren't saved in Spotify.
-- **Export settings** and **Import settings** in the Library Badges menu copy every setting (including passwords and tokens) to another browser through the clipboard.
+- **Library gaps**, in the settings, lists what each library is missing compared with the others, for example albums in Navidrome that aren't saved in Spotify, with links to where you have each one, a search and a copy button.
+- **Export settings** and **Import settings**, in the settings and the Library Badges menu, copy every setting (including passwords and tokens) to another browser through the clipboard.
 
 ## How matching works
 
@@ -172,7 +178,7 @@ An album matched by its Spotify or MusicBrainz ID also gets the artist and title
 
 ### Artist matching
 
-Artists match by the name their albums are credited to, ignoring case, accents, punctuation, "The" and "&"/"and". A localized name in brackets, a disambiguation suffix ("Ugly (UK)", Discogs' "(2)") and a family name written first are tried too. Joined credits ("A & B") stay one artist, so having a duo's album doesn't mark its members. On MusicBrainz, an artist whose name matches but whose MusicBrainz ID differs from the one in your Navidrome tags shows as **?** on its page and stays unmarked in lists; elsewhere artists who share a name can't be told apart.
+Artists match by the name their albums are credited to, ignoring case, accents, punctuation, "The" and "&"/"and". A localized name in brackets, a disambiguation suffix ("Ugly (UK)", Discogs' "(2)") and a family name written first are tried too. Joined credits ("A & B") stay one artist, so having a duo's album doesn't mark its members. On MusicBrainz, an artist whose name matches but whose MusicBrainz ID differs from the one in your Navidrome tags shows as **Not sure** on its page and stays unmarked in lists; elsewhere artists who share a name can't be told apart.
 
 ### Not sure
 
@@ -181,7 +187,7 @@ Some albums can't be confirmed but are probably in Navidrome, so they're marked 
 - the same title credited to someone else, when the title is distinctive (12 or more letters and digits) and only one Navidrome album has it. Spotify often credits a label, composer or band ("ATLUS Sound Team", "Gustav Mahler", "Bill Evans Trio") where your tags have "ATLUS GAME MUSIC", an orchestra or "Bill Evans";
 - a Navidrome album by the same artist whose title the page's title only adds words to ("Vanities" for "Vanities (Extended)"), or that adds a remix, instrumental or numbered part ("Illmatic XX" for "Illmatic").
 
-Album pages show the Navidrome badge as **?** for these, linking to the album it probably is.
+Album pages show Navidrome under **Not sure** for these, linking to the album it probably is.
 
 ### YouTube libraries
 
