@@ -1,8 +1,8 @@
 # Library Badges
 
-A userscript (and [Spotify desktop extension](#spotify-desktop-app)) that shows, while you browse music sites, Spotify, Letterboxd and YouTube, whether you already have an album, film or video in your self-hosted libraries, and gets you to it or to a download in one click.
+A userscript (and [Spotify desktop extension](#spotify-desktop-app)) that shows, while you browse music sites, Spotify, Letterboxd and YouTube, whether you already have an album, artist, film or video in your self-hosted libraries, and gets you to it or to a download in one click.
 
-- **Item pages** (an album, film or video) get a row of badges under the title: one per library, with details such as quality or watched state.
+- **Item pages** (an album, artist, film or video) get a row of badges under the title: one per library, with details such as quality or watched state.
 - **List pages** (charts, discographies, filmographies, watchlists, feeds, search results) mark every item: library icons for what you have, the Radarr or Sonarr icon for what's on its way, and a ↓ download button for what you're missing.
 - A **counter** in the corner sums up the page, for example "34 of 40 on this page in your library · 3 on the way", and lists the items.
 
@@ -61,6 +61,7 @@ Their addresses are your own, so the script can't list them. Add them once: in V
 | Media | Sites | Matched by |
 | --- | --- | --- |
 | Albums | RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify (web player and [desktop app](#spotify-desktop-app)), [The Fork](https://the-fork.vercel.app/), [The Drop](https://the-drop-reviews.vercel.app/), and your own Deemix, Tidarr and Spicetify Library | Spotify album ID (RateYourMusic, Spotify, Spicetify Library), MusicBrainz ID (MusicBrainz), otherwise artist and title |
+| Artists | The same sites (on The Fork and The Drop, in lists only) | Spotify artist ID (Spotify, Spicetify Library), MusicBrainz ID (MusicBrainz), otherwise name |
 | Films and shows | Letterboxd | TMDB ID on film pages; title and year on lists, with a match one year off confirmed against the film's TMDB ID |
 | YouTube videos | YouTube | Video ID (see [YouTube libraries](#youtube-libraries)) |
 
@@ -82,12 +83,14 @@ Each configured library gets a badge under the title:
 
 Owned items add details to their badge:
 
+- **Artists:** how many of their albums that library has. An artist is in a library that has an album credited to them, or on Spotify one you follow ("followed" when you have none of their albums saved).
 - **Films:** quality, size, whether you've watched it, and for a foreign-language film its audio language and whether English subtitles are there, for example "1080p · 11.3 GB · Japanese audio · EN subs · watched". On Letterboxd, with your username set, a film you've watched but haven't logged is noted as "not logged on Letterboxd".
 - **Shows:** the seasons and episodes you have.
 
 Download and request links show whether or not you have the item, so every service is a click away:
 
 - **Albums** link to Deemix and Tidarr (straight to the album when the page links it on Deezer or Tidal, otherwise to a search), to slskd's search page and, when turned on, to a Bandcamp search where you can buy it.
+- **Artists** link to a search in Deemix, Tidarr and, when turned on, Bandcamp, and to slskd's search page.
 - **Films** link to Radarr's movie or add page. With an API key the badge shows Radarr's state, such as "Downloaded (Bluray-1080p)", "Not added", "Monitored, missing" or "Downloading 43%". A film you only have in 720p or SD adds "upgrade from 720p".
 - **Shows** link to Sonarr, which says how complete the show is ("Complete, 62 episodes" or "50/62 episodes, 12 missing").
 
@@ -102,9 +105,11 @@ Every item on a list page gets one of these marks, in the corner of its cover or
 | Navidrome icon and **?**, amber, dashed | Not sure: Navidrome probably has it under another credit or title (see [Not sure](#not-sure)). Click to open that album and check. It sits in front of the ↓ when there is one. |
 | **↓**, dashed | Missing. Opens it in your default downloader; **▾** next to it lists the others. Albums use Deemix, Tidarr, slskd or Bandcamp, films Radarr, shows Sonarr. Letterboxd posters offer both Radarr and Sonarr, since they don't say which an item is. |
 
+Artists are marked wherever a page lists them: search results, band members, related artists, artist cards, beside the albums in charts and other lists, and in Spotify playlists and Liked Songs (not counted, since Spotify only loads the rows in view), where the album column also marks the albums you have. Their icons always go next to the name. Only artists in your libraries get icons; hover one for how many of their albums it has. Having some albums doesn't mean having them all, so artists get no ↓. On artist pages the badges sit under the name (on Bandcamp, under the Follow button in the sidebar, beside the artist's own albums too). Bandcamp labels get no artist badges. Search suggestions on Discogs and Spotify are marked as well, but not counted.
+
 Albums you have elsewhere but not in Navidrome, where downloads land, get both their library icons and the ↓.
 
-The **counter** in the bottom-right corner shows how many items on the page you have and how many are on the way (items Radarr or Sonarr has but doesn't monitor count as missing). An album counts as yours once it's in Navidrome, where downloads land; one you only have elsewhere counts as missing, with its library icons in the list. Films, shows and videos count when any library has them. On a Letterboxd director's, actor's or list page, that's how complete it is in your library. Click it to list the page's items, grouped as in your library, on the way, not sure and missing:
+The **counter** in the bottom-right corner shows how many items on the page you have and how many are on the way (items Radarr or Sonarr has but doesn't monitor count as missing). An album counts as yours once it's in Navidrome, where downloads land; one you only have elsewhere counts as missing, with its library icons in the list. Films, shows and videos count when any library has them. Artists are counted and listed separately, the same way as albums. On a Letterboxd director's, actor's or list page, that's how complete it is in your library. Click it to list the page's items, grouped as in your library, on the way, not sure and missing:
 
 - **Search** narrows the list to names containing what you type.
 - The **library menu** shows only items in, or not in, one library (for example "Not in Navidrome" for what to download), or on film pages what you have or haven't watched.
@@ -164,6 +169,10 @@ Artists named differently from the library still match the same title: a full na
 When no title matches exactly, an album by the same artist whose title continues the page's title counts too, so "BRAT" finds "Brat and it's completely different but also still brat". A separate remix, instrumental, a cappella, live, demo or numbered album ("Mordechai Remixes", "YOU ASKED! (Instrumental Album)", "Led Zeppelin IV", "Shin Megami Tensei V") never stands in for the original.
 
 An album matched by its Spotify or MusicBrainz ID also gets the artist and title match, so a Navidrome copy the index didn't group with it still counts.
+
+### Artist matching
+
+Artists match by the name their albums are credited to, ignoring case, accents, punctuation, "The" and "&"/"and". A localized name in brackets, a disambiguation suffix ("Ugly (UK)", Discogs' "(2)") and a family name written first are tried too. Joined credits ("A & B") stay one artist, so having a duo's album doesn't mark its members. On MusicBrainz, an artist whose name matches but whose MusicBrainz ID differs from the one in your Navidrome tags shows as **?** on its page and stays unmarked in lists; elsewhere artists who share a name can't be told apart.
 
 ### Not sure
 

@@ -5,6 +5,13 @@ All notable changes to `library-badges` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.13] - 2026-11-30
+
+### Added
+- **Artists:** Artist pages on RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify, Deemix and Tidarr get a badge per library with how many of the artist's albums it has (on Spotify, also artists you follow), linking to the artist there, plus artist searches in your downloaders and Bandcamp.
+- **Artists:** Artist search results, band members, related artists and artist cards are marked, and so are the artists named beside the albums in charts and other lists and in Spotify playlists and Liked Songs, whose album column also marks the albums you have. The page counter counts and lists artists separately from albums.
+- **Search:** Suggestions under Discogs' and Spotify's search boxes, and Spotify's top result, are marked.
+
 ## [0.1.12] - 2026-11-26
 
 ### Fixed

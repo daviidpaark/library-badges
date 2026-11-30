@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Library Badges
 // @namespace    https://github.com/daviidpaark/library-badges
-// @version      0.1.12
+// @version      0.1.13
 // @description  Shows whether albums on RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify, The Fork and The Drop, films on Letterboxd and videos on YouTube are in your Navidrome, Plex, Jellyfin or Spotify library, with links to download or add what you are missing.
 // @author       daviidpaark
 // @match        https://rateyourmusic.com/*
@@ -29,10 +29,10 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.1.12";
+  const VERSION = "0.1.13";
   const INDEX_TTL = 6 * 60 * 60 * 1000;
   const INDEX_PAGE = 1000;
-  const INDEX_VERSION = 20;
+  const INDEX_VERSION = 21;
   const FRESHNESS_CHECK = 15 * 60 * 1000;
 
   // The same file runs as a Spicetify extension inside Spotify's desktop app, where there's no userscript manager:
@@ -627,9 +627,19 @@
       for (let offset = 0; ; offset += 500) {
         const body = await this.call(s, "getAlbumList2", { type: "alphabeticalByName", size: "500", offset: String(offset) });
         const page = body.albumList2?.album || [];
-        for (const a of page) albums.push({ id: a.id, title: a.name, artist: a.artist, artists: (a.artists || []).map((x) => x.name), releaseId: a.musicBrainzId });
+        for (const a of page) albums.push({ id: a.id, title: a.name, artist: a.artist, artists: (a.artists || []).map((x) => x.name), credits: a.artists?.length ? a.artists : [{ id: a.artistId, name: a.artist }], releaseId: a.musicBrainzId });
         if (page.length < 500) return albums;
       }
+    },
+    // Album artists, with the MusicBrainz IDs that album lists leave out.
+    async indexArtists(s) {
+      const body = await this.call(s, "getArtists", {});
+      return (body.artists?.index || []).flatMap((letter) => letter.artist || []).filter((a) => a.albumCount).map((a) => ({ id: a.id, name: a.name, mbid: a.musicBrainzId }));
+    },
+    artistLink(s, id) {
+      return s.navidromePlayer.toLowerCase() === "feishin" && s.feishinUrl
+        ? `${s.feishinUrl}/#/library/album-artists/${id}`
+        : `${s.navidromeUrl}/app/#/artist/${id}/show`;
     },
     link(s, item) {
       return s.navidromePlayer.toLowerCase() === "feishin" && s.feishinUrl
@@ -698,7 +708,7 @@
       for (const key of await this.sections(s, "artist")) {
         for (const m of await this.pages(s, `/library/sections/${key}/all?type=9&includeGuids=1`)) {
           const mbid = (m.Guid || []).map((g) => g.id).find((id) => id.startsWith("mbid://"));
-          albums.push({ id: m.ratingKey, title: m.title, artist: m.parentTitle, releaseId: mbid ? mbid.slice(7) : null });
+          albums.push({ id: m.ratingKey, title: m.title, artist: m.parentTitle, credits: [{ id: m.parentRatingKey, name: m.parentTitle }], releaseId: mbid ? mbid.slice(7) : null });
         }
       }
       return albums;
@@ -821,6 +831,7 @@
         title: i.Name,
         artist: i.AlbumArtist,
         artists: (i.AlbumArtists || []).map((a) => a.Name),
+        credits: (i.AlbumArtists || []).map((a) => ({ id: a.Id, name: a.Name })),
         releaseId: i.ProviderIds?.MusicBrainzAlbum || null,
         groupId: i.ProviderIds?.MusicBrainzReleaseGroup || null,
       }));
@@ -879,9 +890,18 @@
         const page = data?.items || [];
         for (const a of page) {
           const ids = [a.uri, ...(a.editions || []).map((e) => e.uri)].map((uri) => uri.replace("spotify:album:", ""));
-          albums.push({ id: ids[0], title: a.name, artist: a.artist, spotifyIds: ids });
+          albums.push({ id: ids[0], title: a.name, artist: a.artist, credits: [{ id: a.artistUri?.replace("spotify:artist:", ""), name: a.artist }], spotifyIds: ids });
         }
         if (page.length < 200) return albums;
+      }
+    },
+    // Followed artists.
+    async indexArtists(s) {
+      const artists = [];
+      for (let offset = 0; ; offset += 200) {
+        const page = (await request(`${s.spicetifyLibraryUrl}/api/artists?limit=200&offset=${offset}&sort=name-asc`))?.items || [];
+        for (const a of page) artists.push({ id: a.uri.replace("spotify:artist:", ""), name: a.name });
+        if (page.length < 200) return artists;
       }
     },
   };
@@ -971,7 +991,7 @@
   const bandcamp = {
     configured: (s) => s.bandcampSearch === "on" && !/(^|\.)bandcamp\.com$/.test(location.hostname),
     test: () => reach("https://bandcamp.com/"),
-    link: (s, album) => `https://bandcamp.com/search?q=${encodeURIComponent(albumQuery(album))}&item_type=a`,
+    link: (s, album) => `https://bandcamp.com/search?q=${encodeURIComponent(albumQuery(album))}&item_type=${album.title ? "a" : "b"}`,
   };
 
   const letterboxd = {
@@ -1038,6 +1058,41 @@
     return [...new Set(names.map((n) => n.trim()).filter(Boolean))];
   }
 
+  // An artist is in a library that has an album credited to them, or in Spotify one you follow. Artists are grouped across
+  // services by name, and on Spotify by artist ID. Joined credits ("A & B") stay whole, so a duo never counts as one
+  // of its members. Navidrome's MusicBrainz IDs tell artists of the same name apart.
+  function buildArtists(listed, records) {
+    const list = [];
+    const entries = Object.create(null);
+    const add = (code, { id, name, mbid }) => {
+      const key = symbolKey(name);
+      if (!id || !key || /^various(?:artists)?$/.test(key)) return null;
+      const idKey = code === "s" ? `spotify:${id}` : "";
+      const at = entries[idKey] ?? entries[key] ?? list.push({ _: name, c: {} }) - 1;
+      entries[key] ??= at;
+      if (idKey) entries[idKey] = at;
+      const artist = list[at];
+      artist[code] ||= id;
+      if (mbid) {
+        (artist.m ||= {})[mbid] = id;
+        entries[`mb:${mbid}`] = at;
+      }
+      return artist;
+    };
+    for (const [code, artists] of listed) for (const artist of artists) add(code, artist);
+    for (const { code, credits } of records) {
+      for (const artist of new Set((credits || []).map((credit) => add(code, credit)))) {
+        if (artist) artist.c[code] = (artist.c[code] || 0) + 1;
+      }
+    }
+    // A disambiguation suffix ("Ugly (UK)") that sites leave off.
+    list.forEach((artist, at) => {
+      const key = symbolKey(artist._.replace(/\s*\([^)]*\)\s*$/, ""));
+      if (key) entries[key] ??= at;
+    });
+    return { list, entries };
+  }
+
   function indexSignature(s, kind) {
     return JSON.stringify(INDEX_SOURCES[kind].filter(([, server]) => server.configured(s)).map(([code]) => code).concat(INDEX_VERSION, s.navidromeUrl, s.navidromeUser, s.navidromePassword, s.plexUrl, s.plexToken, s.jellyfinUrl, s.jellyfinApiKey, s.jellyfinUser, s.spicetifyLibraryUrl));
   }
@@ -1102,8 +1157,9 @@
 
   async function buildIndex(s, kind) {
     const sources = INDEX_SOURCES[kind].filter(([, server]) => server.configured(s));
-    const [results, markers] = await Promise.all([
+    const [results, listed, markers] = await Promise.all([
       Promise.allSettled(sources.map(([, server]) => server[INDEX_METHODS[kind]](s))),
+      Promise.all(sources.filter(([, server]) => kind === "music" && server.indexArtists).map(async ([code, server]) => [code, await server.indexArtists(s).catch(() => [])])),
       latestMarkers(s, kind),
     ]);
     const errors = {};
@@ -1126,6 +1182,7 @@
           original: music ? item.title : "",
           release: (music && code !== "p" && item.releaseId) || "",
           artists: music ? [...new Set(artistVariants(item).map(matchKey))] : [],
+          credits: item.credits,
           label: recordLabel(kind, item),
           watched: !!item.watched,
         });
@@ -1194,6 +1251,7 @@
     const previous = gm.get(`index:${kind}`, null);
     if (previous?.sig === sig && Object.keys(errors).some((code) => !previous.errors?.[code])) return { ...previous, errors };
     const index = { sig, builtAt: Date.now(), entries, groups, titlesByArtist, markers, errors };
+    if (kind === "music") index.artists = buildArtists(listed.filter(([code]) => !errors[code]), records);
     gm.set(`index:${kind}`, index);
     return index;
   }
@@ -1229,6 +1287,12 @@
       p: (id) => plexHref(machine, id),
       j: (id) => jellyfin.link(s, { id }),
       s: (id) => `https://open.spotify.com/album/${id}`,
+      artist: {
+        n: (id) => navidrome.artistLink(s, id),
+        p: (id) => plexHref(machine, id),
+        j: (id) => jellyfin.link(s, { id }),
+        s: (id) => `https://open.spotify.com/artist/${id}`,
+      },
     };
   }
 
@@ -1238,6 +1302,11 @@
     p: (s, query) => `https://app.plex.tv/desktop/#!/search?query=${encodeURIComponent(query)}`,
     j: (s, query) => `${s.jellyfinUrl}/web/#/search?query=${encodeURIComponent(query)}`,
     s: (s, query) => `https://open.spotify.com/search/${encodeURIComponent(query)}/albums`,
+  };
+  const ARTIST_SEARCH = {
+    ...SEARCH,
+    n: (s, query) => `${s.navidromeUrl}/app/#/artist?filter=${encodeURIComponent(JSON.stringify({ name: query }))}`,
+    s: (s, query) => `https://open.spotify.com/search/${encodeURIComponent(query)}/artists`,
   };
 
   function formatSize(bytes) {
@@ -1249,7 +1318,7 @@
   // Markers on list and grid pages
   // ---------------------------------------------------------------------------
   const MARK_STYLE = `
-    .lbm { display: inline-flex !important; align-items: center; gap: 4px; margin: 0 0 0 6px !important; padding: 3px 4px !important; border-radius: 4px;
+    .lbm, .lbm-pill { display: inline-flex !important; align-items: center; gap: 4px; margin: 0 0 0 6px !important; padding: 3px 4px !important; border-radius: 4px;
       width: max-content !important; align-self: flex-start;
       background: rgba(12, 13, 18, 0.85) !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); vertical-align: calc(var(--lbm-text, 1em) * 0.36 - 6.5px); line-height: 0;
       pointer-events: auto !important; }
@@ -1274,6 +1343,18 @@
     .lbm-menu a:hover { background: #1f2430; }
     .lbm-menu svg { width: 13px !important; height: 13px !important; display: block; }
     .lbm-slot ~ .lbm { align-self: center; }
+    .lbm.lbm-artist { display: inline !important; margin: 0 !important; padding: 0 !important; background: none !important; box-shadow: none; vertical-align: baseline; word-spacing: 3px; }
+    .lbm.lbm-artist.lbm-boxed { display: flex !important; align-self: center; margin-left: 6px !important; }
+    .lbm-artist > .lbm-pill { margin: 0 !important; }
+    :is([data-testid="tracklist-row"], .main-trackList-trackListRow) :is(.lbm-pill, .lbm-line > .lbm) { padding: 1px 3px !important; box-shadow: none; }
+    .rl-card-artist + .lbm.lbm-artist.lbm-boxed { flex: none; margin: 0 auto 0 0 !important; }
+    .lbm-label:has(> .lbm) { font-size: 0 !important; margin-top: 4px; text-decoration: none !important; }
+    .lbm-label > .lbm.lbm-artist { word-spacing: 0; }
+    .lbm-flow:has(> .lbm) { display: block !important; white-space: normal !important; -webkit-line-clamp: none !important; }
+    .lbm-flow:has(> .lbm) > :not(.lbm) { display: inline !important; }
+    .lbm-line:has(> .lbm) { display: flex !important; align-items: center; }
+    .lbm-line > * { min-width: 0; }
+    .lbm-line > .lbm { flex: none; align-self: center; order: 9; }
     .lbm.lbm-maybe { border: 1px dashed #fbbf24; }
     .lbm-maybe-link { align-items: center; gap: 2px; color: #fbbf24 !important; font: 700 11px/13px system-ui, -apple-system, "Segoe UI", sans-serif; }
     .lbm-get .lbm-maybe-link { padding-right: 4px; margin-right: 1px; border-right: 1px solid #4b5563 !important; }
@@ -1302,7 +1383,8 @@
     for (const [code, id] of Object.entries(owned)) {
       const link = document.createElement("a");
       link.append(iconSvg(code));
-      link.title = `In ${SERVER_NAMES[code]} (matched by ${how})`;
+      const albums = note?.albums ? artistNote(note.albums, code) : "";
+      link.title = `In ${SERVER_NAMES[code]} (${albums ? `${albums}, ` : ""}matched by ${how})`;
       const href = hrefs[code](id);
       if (href) {
         link.href = href;
@@ -1355,6 +1437,37 @@
   function lookupGroup(index, keys) {
     for (const key of keys) if (key in index.entries) return index.groups[index.entries[key]];
     return null;
+  }
+
+  // Names a site might give an artist: with a localized name in brackets ("宇多田ヒカル [Hikaru Utada]"), a
+  // disambiguation suffix, or the family name first.
+  function artistNames(name) {
+    const names = [name, name.replace(/\s*[([][^)\]]*[)\]]\s*$/, ""), name.match(/\[([^\]]+)\]\s*$/)?.[1] || ""].map((n) => n.trim()).filter(Boolean);
+    for (const full of [...names]) {
+      const words = full.split(/\s+/);
+      if (words.length === 2 && matchKey(words[0]) && matchKey(words[1])) names.push(`${words[1]} ${words[0]}`);
+    }
+    return [...new Set(names)];
+  }
+
+  // Finds { artist, how } by Spotify or MusicBrainz ID, then by name. A name match whose MusicBrainz IDs are all for
+  // someone else comes back as unsure.
+  function lookupArtist(index, { name, spotifyId, mbid }) {
+    const { list, entries } = index.artists;
+    const at = (key) => (Object.hasOwn(entries, key) ? list[entries[key]] : null);
+    const byMbid = mbid && at(`mb:${mbid}`);
+    if (byMbid) return { artist: { ...byMbid, n: byMbid.m[mbid] }, how: "MusicBrainz ID" };
+    const bySpotify = spotifyId && at(`spotify:${spotifyId}`);
+    if (bySpotify) return { artist: { ...bySpotify, s: spotifyId }, how: "Spotify artist ID" };
+    for (const option of artistNames(name || "")) {
+      const artist = at(symbolKey(option));
+      if (artist) return { artist: spotifyId ? { ...artist, s: undefined } : artist, how: "name", unsure: !!(mbid && artist.m) };
+    }
+    return null;
+  }
+
+  function artistNote(counts, code) {
+    return counts[code] ? plural(counts[code], "album") : code === "s" ? "followed" : "";
   }
 
   // An ID match finds the copy that carries the ID (an album saved on Spotify, a release tagged with a MusicBrainz ID),
@@ -1542,9 +1655,9 @@
   }
 
   // An item Radarr or Sonarr has but doesn't monitor isn't coming, so it still counts as missing.
-  function countItem(key, owned, { label = "", el = null, how = "", download = null, note = null } = {}) {
-    const state = inLibrary(owned) ? "have" : download?.arr?.[2] ? "coming" : download?.possible ? "unsure" : "missing";
-    tally.items.set(key, { owned, label: label || key, el, how, download, note, state });
+  function countItem(key, owned, { label = "", el = null, how = "", download = null, note = null, artist = false } = {}) {
+    const state = artist ? (inLibrary(owned) ? "artist" : "otherArtist") : inLibrary(owned) ? "have" : download?.arr?.[2] ? "coming" : download?.possible ? "unsure" : "missing";
+    tally.items.set(key, { owned, label: label || key, el, how, download, note, state, artist });
     tally.version++;
   }
 
@@ -1570,7 +1683,7 @@
     name.textContent = item.label;
     name.addEventListener("click", () => flashItem(item.el));
     row.append(name);
-    if (item.owned && tally.hrefs) row.append(createMarker(item.owned, tally.hrefs, item.how, false, item.note));
+    if (item.owned && tally.hrefs) row.append(createMarker(item.owned, item.artist ? tally.hrefs.artist : tally.hrefs, item.how, false, item.note));
     if (item.download?.possible) row.append(createMaybeMarker(item.download.possible, false));
     const links = item.download && !item.download.arr ? downloadLinks(tally.settings, item.download) : [];
     if (item.download?.arr) row.append(createArrMarker(item.download.arr, false));
@@ -1578,7 +1691,7 @@
     return row;
   }
 
-  const TALLY_STATES = [["have", "In your library", "Have"], ["coming", "On the way", "On the way"], ["unsure", "Not sure, maybe in Navidrome", "Not sure"], ["missing", "Not in your library", "Missing"]];
+  const TALLY_STATES = [["have", "In your library", "Have"], ["coming", "On the way", "On the way"], ["unsure", "Not sure, maybe in Navidrome", "Not sure"], ["missing", "Not in your library", "Missing"], ["artist", "Artists in your library", "Artists"], ["otherArtist", "Artists not in your library", "Other artists"]];
 
   // The list narrows by state, a search of the names, a library (in it or not) or watched state, and sorts by page order
   // or name. "Copy list" copies what's shown, one per line as the page names it.
@@ -1755,7 +1868,11 @@
     const owned = items.filter((item) => item.state === "have").length;
     const coming = items.filter((item) => item.state === "coming").length;
     const unsure = items.filter((item) => item.state === "unsure").length;
-    const countHtml = `<b>${owned}</b> of ${tally.items.size} on this page in your library${coming ? ` · <i>${coming} on the way</i>` : ""}${unsure ? ` · <i>${unsure} not sure</i>` : ""}`;
+    const artists = items.filter((item) => item.artist);
+    const ownedArtists = artists.filter((item) => item.state === "artist").length;
+    const others = items.length - artists.length;
+    const artistCount = artists.length ? `<b>${ownedArtists}</b> of ${plural(artists.length, "artist")}` : "";
+    const countHtml = !others ? `${artistCount} on this page in your library` : `<b>${owned}</b> of ${others} on this page in your library${artistCount ? ` · ${artistCount}` : ""}${coming ? ` · <i>${coming} on the way</i>` : ""}${unsure ? ` · <i>${unsure} not sure</i>` : ""}`;
     if (countHtml !== tally.countHtml) {
       tally.countHtml = countHtml;
       setHtml(tally.host.shadowRoot.querySelector(".count"), countHtml);
@@ -1862,6 +1979,36 @@
       if (owned) placeMarker(link, owned, hrefs, how, cover);
       placeGet(link, download, cover);
     }
+    markArtists(index, hrefs, rymArtists());
+  }
+
+  // Charts put the "&" between artists inside the first one's link, after the name, so the icons go before it.
+  function rymNameSlot(link) {
+    const name = [...link.querySelectorAll(".ui_name_locale_original, .ui_name_locale_language")].at(-1);
+    if (!name) return link;
+    if (!name.nextElementSibling?.classList.contains("lbm-slot")) {
+      const slot = document.createElement("span");
+      slot.className = "lbm-slot";
+      name.after(slot);
+    }
+    return name.nextElementSibling;
+  }
+
+  // RateYourMusic's charts, lists, search results and other pages link each artist. An artist's own page only marks the
+  // info box (members, related artists), a release page none, and prose (reviews, biographies) is left alone.
+  function rymArtists() {
+    if (currentPath().startsWith("/release/")) return [];
+    const within = currentPath().startsWith("/artist/") ? ".artist_info " : "";
+    return [...document.querySelectorAll(`${within}a[href^="/artist/"]`)]
+      .filter((link) => /^\/artist\/[^/]+\/?$/.test(linkUrl(link).pathname) && linkUrl(link).pathname !== currentPath()
+        && link.textContent.trim() && !link.closest(within ? ".lbm" : ".rendered_text, .lbm"))
+      .map((link) => {
+        // A localized name comes after the original one.
+        const original = link.querySelector(".ui_name_locale_original")?.textContent.trim();
+        const localized = link.querySelector(".ui_name_locale_language")?.textContent.trim();
+        const name = original ? `${original}${localized ? ` [${localized}]` : ""}` : link.textContent.trim();
+        return { item: link, key: linkUrl(link).pathname.replace(/\/$/, ""), name, link: rymNameSlot(link) };
+      });
   }
 
   // Letterboxd's grids only carry a title and year. A match one year off is confirmed against the film's TMDB ID
@@ -2177,7 +2324,7 @@
   // Discogs artist pages list releases by title, with the artist in the header; collections, wantlists, labels and
   // search results show the artist on each card. Expanded versions of an album, and the version tables on master and
   // release pages, are left alone so each album is marked once.
-  const scanDiscogs = linkScanner('a[href*="/master/"], a[href*="/release/"]', "music",
+  const discogsAlbums = linkScanner('a[href*="/master/"], a[href*="/release/"]', "music",
     (url) => {
       const [, type, id] = url.pathname.match(/^\/(?:[a-z]{2}\/)?(master|release)\/(\d+)/) || [];
       if (!type || (type === "release" && /^\/(?:[a-z]{2}\/)?(?:master|release)\//.test(currentPath()))) return null;
@@ -2198,6 +2345,61 @@
       return { group: lookupAlbum(index, item.artists, [label]), how: "artist and title", label: `${artist} – ${label}`, item };
     },
     '[class*="versionsTextWithCoversRow"], [class*="mobileStacked"], [class*="mobileVersions"]');
+
+  // Discogs' header is in a shadow root, so its search suggestions need their own styles and observer.
+  const watchedRoots = new Set();
+
+  function watchRoot(root) {
+    if (watchedRoots.has(root)) return;
+    watchedRoots.add(root);
+    const style = document.createElement("style");
+    style.textContent = document.getElementById("library-badges-marks")?.textContent || MARK_STYLE;
+    root.append(style);
+    markerObserver?.observe(root, { childList: true, subtree: true });
+  }
+
+  function scanDiscogsSuggestions(index, hrefs) {
+    const root = document.querySelector('[id^="__header_root"]')?.shadowRoot;
+    if (!root) return;
+    watchRoot(root);
+    const albums = [];
+    const artists = [];
+    for (const item of root.querySelectorAll('li > a[role="option"]')) {
+      const [, type, id] = linkUrl(item)?.pathname.match(/^\/(?:[a-z]{2}\/)?(artist|master|release)\/(\d+)/) || [];
+      const titleEl = item.querySelector('[class*="_titleLink"]');
+      if (!type || !titleEl) continue;
+      const row = { item, key: `${type}:${id}`, link: inlineSlot(titleEl), poster: null, transient: true };
+      const artist = discogsName(titleEl.nextElementSibling?.textContent || "");
+      if (type === "artist") artists.push({ ...row, name: discogsName(ownText(titleEl)) });
+      else albums.push({ ...row, title: ownText(titleEl), artists: artist ? [artist] : [] });
+    }
+    markAlbums(index, hrefs, albums);
+    markArtists(index, hrefs, artists);
+  }
+
+  const discogsArtistId = (path) => path.match(/^\/(?:[a-z]{2}\/)?artist\/(\d+)[^/]*$/)?.[1];
+
+  function scanDiscogs(index, hrefs) {
+    discogsAlbums(index, hrefs);
+    scanDiscogsSuggestions(index, hrefs);
+    const artists = [];
+    for (const card of document.querySelectorAll('[class*="listing-card-kind-artist"]')) {
+      const link = card.querySelector("a.hifi-title-link");
+      artists.push({ item: card, key: link && discogsArtistId(linkUrl(link).pathname), name: discogsName(link?.textContent || ""), link });
+    }
+    // Names beside albums in search results, lists and discographies, and the members, groups and aliases in an artist
+    // page's info table. Release pages' credits and profile text are left alone.
+    const current = discogsArtistId(currentPath());
+    if (!/^\/(?:[a-z]{2}\/)?(?:master|release)\//.test(currentPath())) {
+      for (const link of document.querySelectorAll('a[href*="/artist/"]')) {
+        const url = linkUrl(link);
+        const id = url?.hostname === location.hostname && !url.search && discogsArtistId(url.pathname);
+        if (!id || id === current || coverOf(link) || link.closest('[class*="listing-card-kind-artist"], [class*="profileText"], footer, .lbm')) continue;
+        artists.push({ item: link, key: id, name: discogsName(link.textContent), link });
+      }
+    }
+    markArtists(index, hrefs, artists);
+  }
 
   // Bandcamp lists albums in artist discography grids and "more from" sidebars (singles there link to their track
   // page), recommendations under albums, track pages (the album they're from), fan collections, search results, the discover page, the homepage's live sales feed and
@@ -2253,11 +2455,11 @@
     for (const item of document.querySelectorAll(".salesfeed li.item")) {
       if (!/\/img\/a\d+_/.test(item.querySelector(".item-img img")?.getAttribute("src") || "")) continue;
       const link = item.querySelector('a[href*="/album/"]');
-      items.push({ item, link, title: item.querySelector("cite")?.textContent.trim(), artist: byline(item.querySelector(".item-artist")), poster: item.querySelector(".item-img") });
+      items.push({ item, link, title: item.querySelector("cite")?.textContent.trim(), artist: byline(item.querySelector(".item-artist")), artistEl: item.querySelector(".item-artist"), poster: item.querySelector(".item-img") });
     }
     for (const item of document.querySelectorAll(".mplayer .mpalbuminfo")) {
       const link = item.querySelector('a.mptralbum[href*="/album/"]');
-      items.push({ item, link, title: link?.textContent.trim(), artist: item.querySelector(".mpartist")?.textContent.trim() });
+      items.push({ item, link, title: link?.textContent.trim(), artist: item.querySelector(".mpartist")?.textContent.trim(), artistEl: item.querySelector(".mpartist") });
     }
     for (const item of document.querySelectorAll("li.recommended-album")) {
       items.push({ item, link: item.querySelector("a.album-link"), title: item.dataset.albumtitle, artist: item.dataset.artist, poster: item.querySelector(".album-art-container") });
@@ -2268,17 +2470,17 @@
       const poster = item.querySelector(".collection-item-art-container, .tralbum-art-container") || item.querySelector("img")?.closest("div");
       const privateAlbum = titleEl?.classList.contains("private") && item.dataset.tralbumtype === "a";
       const link = privateAlbum ? titleEl : item.querySelector('a[href*="/album/"]');
-      items.push({ item, link, key: privateAlbum ? `bandcamp:album:${item.dataset.tralbumid}` : "", title: ownText(titleEl) || titleEl?.firstChild?.textContent.trim(), artist: byline(item.querySelector(".collection-item-artist")), poster });
+      items.push({ item, link, key: privateAlbum ? `bandcamp:album:${item.dataset.tralbumid}` : "", title: ownText(titleEl) || titleEl?.firstChild?.textContent.trim(), artist: byline(item.querySelector(".collection-item-artist")), artistEl: item.querySelector(".collection-item-artist"), poster });
     }
     for (const item of document.querySelectorAll("li.searchresult")) {
       if (item.querySelector(".itemtype")?.textContent.trim().toUpperCase() !== "ALBUM") continue;
       const link = item.querySelector(".heading a");
-      items.push({ item, link, title: ownText(link) || link?.textContent.trim(), artist: byline(item.querySelector(".subhead")), poster: item.querySelector(".artcont .art") });
+      items.push({ item, link, title: ownText(link) || link?.textContent.trim(), artist: byline(item.querySelector(".subhead")), artistEl: item.querySelector(".subhead"), poster: item.querySelector(".artcont .art") });
     }
     for (const item of document.querySelectorAll("li.tralbum-card")) {
       const titleEl = item.querySelector(".title");
       const title = ownText(titleEl) || titleEl?.textContent.trim();
-      items.push({ item, link: item.querySelector('a.stretch-link[href*="/album/"]'), title, artist: byline(item.querySelector(".attribution-meta")), poster: item.querySelector(".image-container") });
+      items.push({ item, link: item.querySelector('a.stretch-link[href*="/album/"]'), title, artist: byline(item.querySelector(".attribution-meta")), artistEl: item.querySelector(".attribution-meta"), poster: item.querySelector(".image-container") });
     }
     const nameLink = document.querySelector('#name-section a[href*="/album/"]');
     if (nameLink) items.push({ item: nameLink, link: nameLink, title: ownText(nameLink.querySelector(".fromAlbum") || nameLink) || nameLink.textContent.trim(), artist: pageArtist });
@@ -2291,7 +2493,9 @@
       scanBandcamp(index, hrefs);
       renderTally();
     };
-    for (const { item, link, key: itemKey, title, artist, poster } of bandcampItems(rescan)) {
+    const artists = [];
+    for (const { item, link, key: itemKey, title, artist, artistEl, poster } of bandcampItems(rescan)) {
+      if (artist && artistEl) artists.push({ item: artistEl, key: symbolKey(artist), name: artist, link: inlineSlot(artistEl) });
       const url = !itemKey && link ? linkUrl(link) : null;
       const key = itemKey || (url && url.origin + url.pathname);
       if (!link || !key || !title || !artist) continue;
@@ -2306,6 +2510,60 @@
       if (owned) placeMarker(link, owned, hrefs, "artist and title", cover);
       placeGet(link, download, cover);
     }
+    for (const item of document.querySelectorAll("li.searchresult")) {
+      if (item.querySelector(".itemtype")?.textContent.trim().toUpperCase() !== "ARTIST") continue;
+      const link = item.querySelector(".heading a");
+      artists.push({ item, key: link && linkUrl(link)?.hostname, name: ownText(link), link });
+    }
+    markArtists(index, hrefs, artists);
+  }
+
+  // Artists are marked wherever a page lists them: search results, band members, similar artists, and beside the albums in
+  // charts and other lists. The icons always go next to the name; covers keep theirs for albums. Search suggestions
+  // (transient) aren't counted. Owning some of an artist's albums doesn't mean
+  // having them all, so there's no ↓ or dimming. A page that rebuilds a name drops its icons, so they're put back.
+  const artistMarkers = new WeakMap();
+
+  // The gap before the icons is a real space, which disappears when they wrap, so they start the new line flush with the
+  // name. Spaces don't show between flex items, which get a margin instead (boxed).
+  function createArtistMarker(pill) {
+    pill.className = "lbm-pill";
+    const marker = document.createElement("span");
+    marker.className = "lbm lbm-artist";
+    marker.append(" ", pill);
+    return marker;
+  }
+
+  function markArtists(index, hrefs, artists) {
+    for (const { item, key, name, link, spotifyId, mbid, transient } of artists) {
+      if (!key || !name || !link) continue;
+      const placed = artistMarkers.get(item);
+      if (scanned.get(item) === `artist:${key}` && (!placed || placed.isConnected)) continue;
+      scanned.set(item, `artist:${key}`);
+      artistMarkers.delete(item);
+      for (const old of item.querySelectorAll(".lbm")) old.remove();
+      for (const dimmed of item.querySelectorAll(".lbm-dimmed")) dimmed.classList.remove("lbm-dimmed");
+      removeMarkers(link);
+      const found = lookupArtist(index, { name, spotifyId, mbid });
+      const owned = found && !found.unsure ? orderedOwned(found.artist, "music") : null;
+      const note = owned ? { albums: found.artist.c } : null;
+      if (!transient) countItem(`artist:${key}`, owned, { label: name, el: item, how: found?.how, note, artist: true });
+      if (!owned) continue;
+      const marker = createArtistMarker(createMarker(owned, hrefs.artist, found.how, false, note));
+      attachMarker(link, marker, null);
+      const box = getComputedStyle(marker.parentElement);
+      if (/flex|grid/.test(box.display)) {
+        // A box that stacks its parts would put the icons on their own line, so they go inside the name instead.
+        const stacked = box.display.includes("grid") || box.flexDirection.startsWith("column") || box.flexWrap === "wrap";
+        if (stacked && !link.classList.contains("lbm-slot")) {
+          link.classList.add("lbm-flow");
+          link.append(marker);
+        } else {
+          marker.classList.add("lbm-boxed");
+        }
+      }
+      artistMarkers.set(item, marker);
+    }
   }
 
   // Spotify, Deemix, Tidarr and Spicetify Library pages mark the albums they list. Cards carry the album's link, title
@@ -2313,7 +2571,7 @@
   // cover big enough takes the icons, otherwise they go after the title.
   function markAlbums(index, hrefs, albums, page) {
     trackTallyPage(page);
-    for (const { item, key, title, artists, link, poster, spotifyId } of albums) {
+    for (const { item, key, title, artists, link, poster, spotifyId, transient, ownedOnly } of albums) {
       if (!key || !title || !(artists.length || spotifyId) || !link || alreadyScanned(item, key)) continue;
       for (const old of item.querySelectorAll(".lbm")) old.remove();
       for (const dimmed of item.querySelectorAll(".lbm-dimmed")) dimmed.classList.remove("lbm-dimmed");
@@ -2322,9 +2580,9 @@
       const how = bySpotify ? "Spotify album ID" : "artist and title";
       const owned = orderedOwned(group, "music");
       const download = wantsDownload("music", group, { artists, title });
-      countItem(key, owned, { label: artists.length ? `${artists.join(", ")} – ${title}` : title, el: item, how, download });
+      if (!transient) countItem(key, owned, { label: artists.length ? `${artists.join(", ")} – ${title}` : title, el: item, how, download });
       if (owned) placeMarker(link, owned, hrefs, how, poster);
-      placeGet(link, download, poster);
+      if (!ownedOnly) placeGet(link, download, poster);
     }
   }
 
@@ -2367,7 +2625,66 @@
       }
       albums.push({ item, key: spotifyId, title: titleEl?.textContent.trim(), artists, link: titleEl, poster, spotifyId });
     }
+    // Search's top result is its own kind of card, titled by its first link.
+    const artists = [];
+    for (const item of document.querySelectorAll('[data-testid="top-result-card"]')) {
+      const link = item.querySelector("a[href]");
+      const [, type, spotifyId] = link?.getAttribute("href").match(/^\/(album|artist)\/([A-Za-z0-9]+)/) || [];
+      const card = { item, key: spotifyId, link, poster: item.querySelector('[data-testid="card-image"]')?.parentElement?.parentElement, spotifyId };
+      if (type === "artist") {
+        link.classList.add("lbm-line");
+        artists.push({ item, key: spotifyId, name: link.textContent.trim(), link: inlineSlot(link), spotifyId });
+      } else if (type) albums.push({ ...card, title: link.textContent.trim(), artists: [...item.querySelectorAll('a[href^="/artist/"]')].map((a) => a.textContent.trim()) });
+    }
+    // Suggestions under the search box
+    for (const item of document.querySelectorAll('[data-encore-id="listRow"]')) {
+      const titleEl = item.querySelector('[data-encore-id="listRowTitle"]');
+      const titleLink = titleEl?.closest("a");
+      const [, type, spotifyId] = titleLink?.getAttribute("href")?.match(/^\/(album|artist)\/([A-Za-z0-9]+)/) || [];
+      if (!type) {
+        if (scanned.delete(item)) for (const old of item.querySelectorAll(".lbm")) old.remove();
+        continue;
+      }
+      if (scanned.get(item) === (type === "artist" ? `artist:${spotifyId}` : spotifyId)) continue;
+      const title = titleLink.getAttribute("aria-label") || titleEl.textContent.trim();
+      // The icons go last on the title's line, after its verified mark and any others.
+      titleLink.parentElement.classList.add("lbm-line");
+      const row = { item, key: spotifyId, link: inlineSlot(titleLink.parentElement), poster: null, spotifyId, transient: true };
+      if (type === "artist") artists.push({ ...row, name: title });
+      else albums.push({ ...row, title, artists: [...item.querySelectorAll('[data-encore-id="listRowSubtitle"] a[href^="/artist/"]')].map((a) => a.textContent.trim()) });
+    }
     markAlbums(index, hrefs, [...albums, ...spicetifyAppCards()]);
+    for (const item of document.querySelectorAll('[data-encore-id="card"][aria-labelledby*="spotify:artist:"]')) {
+      const spotifyId = item.getAttribute("aria-labelledby").match(/spotify:artist:([A-Za-z0-9]+)/)?.[1];
+      const titleEl = item.querySelector('[data-encore-id="cardTitle"]');
+      if (!titleEl) continue;
+      titleEl.classList.add("lbm-flow");
+      artists.push({ item, key: spotifyId, name: titleEl.textContent.trim(), link: inlineSlot(titleEl), spotifyId });
+    }
+    const current = currentPath().match(/^\/artist\/([A-Za-z0-9]+)/)?.[1];
+    for (const link of document.querySelectorAll('[data-encore-id="cardSubtitle"] a[href^="/artist/"]')) {
+      const spotifyId = link.getAttribute("href").match(/^\/artist\/([A-Za-z0-9]+)/)?.[1];
+      if (spotifyId !== current) artists.push({ item: link, key: spotifyId, name: link.textContent.trim(), link, spotifyId });
+    }
+    // Playlists and Liked Songs only keep the rows in view on the page, so they aren't counted. The album column only marks
+    // albums you have.
+    if (/^\/(?:playlist|collection)\b/.test(currentPath())) {
+      const tracks = [];
+      for (const row of document.querySelectorAll('[data-testid="tracklist-row"], .main-trackList-trackListRow')) {
+        const credits = [...row.querySelectorAll('a[href^="/artist/"]')];
+        for (const link of credits) {
+          const spotifyId = link.getAttribute("href").match(/^\/artist\/([A-Za-z0-9]+)/)?.[1];
+          artists.push({ item: link, key: spotifyId, name: link.textContent.trim(), link, spotifyId, transient: true });
+        }
+        const link = row.querySelector('a[href^="/album/"]');
+        const spotifyId = link?.getAttribute("href").match(/^\/album\/([A-Za-z0-9]+)/)?.[1];
+        if (!spotifyId) continue;
+        link.parentElement.classList.add("lbm-line");
+        tracks.push({ item: link.parentElement, key: spotifyId, title: link.textContent.trim(), artists: credits.map((a) => a.textContent.trim()), link, poster: null, spotifyId, transient: true, ownedOnly: true });
+      }
+      markAlbums(index, hrefs, tracks);
+    }
+    markArtists(index, hrefs, [...artists, ...spicetifyAppArtists()]);
   }
 
   // Album cards from the Random Library and Release List apps, inside Spotify and in Spicetify Library's copy of them.
@@ -2388,10 +2705,34 @@
     return albums;
   }
 
+  // The artist under each album, and artist cards. Their names fill a narrow line, so their icons replace the "Artist"
+  // label under the name. Inside Spotify, artist cards reuse the album cards' title and artist classes and have no link.
+  function spicetifyAppArtists() {
+    const artists = [];
+    for (const card of document.querySelectorAll(".rl-card")) {
+      const nameEl = card.querySelector(".rl-artist-name") || (card.querySelector(".rl-card-avatar-wrapper") && card.querySelector(".rl-card-title"));
+      if (nameEl) {
+        const label = card.querySelector(".rl-artist-label, .rl-card-artist");
+        // The card's own link, not the icons' links to the artist in each library.
+        const spotifyId = card.querySelector(':scope > a[href*="/artist/"]')?.getAttribute("href").match(/\/artist\/([A-Za-z0-9]+)/)?.[1];
+        const name = nameEl.textContent.trim();
+        label?.classList.add("lbm-label");
+        if (label) artists.push({ item: card, key: spotifyId || symbolKey(name), name, link: inlineSlot(label), spotifyId });
+        continue;
+      }
+      const link = card.querySelector(".rl-card-artist");
+      const name = link?.textContent.trim();
+      const spotifyId = link?.getAttribute("href")?.match(/\/artist\/([A-Za-z0-9]+)/)?.[1];
+      if (name) artists.push({ item: link, key: spotifyId || symbolKey(name), name, link, spotifyId });
+    }
+    return artists;
+  }
+
   // Spicetify Library's albums, Discover and Release List tabs. Tabs switch by the URL's hash, so each tab gets its own
   // page count.
   function scanSpicetifyLibrary(index, hrefs) {
     markAlbums(index, hrefs, spicetifyAppCards(), currentPath() + location.hash);
+    markArtists(index, hrefs, spicetifyAppArtists());
   }
 
   // Deemix puts icons drawn as text ("explicit") and tags such as "NEW" inside its titles, and MusicBrainz userscripts
@@ -2428,6 +2769,22 @@
       albums.push({ item, key, title: ownText(titleEl), artists: pageArtist ? [pageArtist] : [], link: titleEl && inlineSlot(titleEl), poster: null });
     }
     markAlbums(index, hrefs, albums);
+    const artists = [];
+    for (const item of document.querySelectorAll(".release")) {
+      const key = item.querySelector('[data-link*="/artist/"]')?.dataset.link;
+      const link = item.querySelector(".primary-text");
+      if (key && link) artists.push({ item, key, name: ownText(link), link: inlineSlot(link) });
+      const byline = item.querySelector(".secondary-text");
+      const name = byline?.textContent.match(/^\s*by\s+(.+?)(?:\s+-\s+\d+\s+tracks?)?\s*$/i)?.[1];
+      if (name) artists.push({ item: byline, key: symbolKey(name), name, link: inlineSlot(byline) });
+    }
+    // Search's top result.
+    for (const poster of document.querySelectorAll('[role="link"] > .cover-container:has([data-link*="/artist/"])')) {
+      const item = poster.parentElement;
+      const link = item.querySelector(":scope > p");
+      if (link) artists.push({ item, key: poster.querySelector("[data-link]").dataset.link, name: ownText(link), link: inlineSlot(link) });
+    }
+    markArtists(index, hrefs, artists);
   }
 
   // Album cards link the cover and the title to the album, with the artists as buttons after "by".
@@ -2444,6 +2801,19 @@
       albums.push({ item, key, title: title?.textContent.trim(), artists, link: title?.closest("a"), poster });
     }
     markAlbums(index, hrefs, albums);
+    const artists = [];
+    for (const image of document.querySelectorAll('a[href^="/artist/"]:has(> .MuiAvatar-root)')) {
+      const item = image.closest('[data-testid="item"]') || image.parentElement.parentElement;
+      const key = image.getAttribute("href");
+      const name = item.querySelector(`a[href="${key}"] strong`);
+      artists.push({ item, key, name: name?.textContent.trim(), link: name?.closest("a") });
+    }
+    const pageArtist = currentPath().startsWith("/artist/") ? document.querySelector("h1.MuiTypography-root")?.textContent.trim() : "";
+    for (const link of document.querySelectorAll(".MuiCard-root .MuiTypography-subtitle2 button")) {
+      const name = link.textContent.trim();
+      if (name !== pageArtist) artists.push({ item: link, key: symbolKey(name), name, link });
+    }
+    markArtists(index, hrefs, artists);
   }
 
   // Discogs draws a missing cover as a placeholder box: in search with hidden text ("Cover art missing: …") that isn't a
@@ -2547,6 +2917,20 @@
   function scanMusicBrainz(index, hrefs) {
     scanMusicBrainzReleases(index, hrefs);
     musicBrainzLinks(index, hrefs);
+    markArtists(index, hrefs, musicBrainzArtists());
+  }
+
+  // Artist search results, tags, an artist's relationships, and the artists credited in tables of releases or recordings.
+  function musicBrainzArtists() {
+    if (/^\/(?:release|release-group|recording|work|event)\//.test(currentPath())) return [];
+    const artists = [];
+    for (const link of document.querySelectorAll('#content a[href*="/artist/"]')) {
+      const url = linkUrl(link);
+      const mbid = url?.hostname === location.hostname && !url.search && url.pathname.match(/^\/artist\/([0-9a-f-]{36})$/)?.[1];
+      if (!mbid || currentPath().includes(mbid) || link.closest(".artistheader, .tabs, .annotation, .lbm")) continue;
+      artists.push({ item: link, key: mbid, name: link.textContent.trim(), link, mbid });
+    }
+    return artists;
   }
 
   const musicBrainzLinks = linkScanner('a[href*="/release-group/"], a[href*="/release/"]', "music",
@@ -2566,7 +2950,7 @@
 
   // Album of the Year blocks show the artist above the title, artist pages only in the header, and chart rows
   // "Artist - Title" in one link.
-  const scanAoty = linkScanner('a[href^="/album/"]', "music",
+  const aotyAlbums = linkScanner('a[href^="/album/"]', "music",
     (url) => url.pathname.match(/^\/album\/(\d+)-/)?.[1],
     (index, link, id, label) => {
       const block = link.closest(".albumBlock, .albumListRow");
@@ -2579,6 +2963,22 @@
       return { group: artists.length ? lookupAlbum(index, artists, [title]) : null, how: "artist and title", item: { artists, title }, cover };
     });
 
+  // Related artists, search results and other artist cards, and the members and related projects in an artist page's
+  // details. Their images are round, so the icons go after the name.
+  function scanAoty(index, hrefs) {
+    aotyAlbums(index, hrefs);
+    const artists = [];
+    for (const link of document.querySelectorAll('.artistBlock .name a, .artistBlockDetailed .name a, .artistTopBox .detailRow a[href^="/artist/"]')) {
+      const key = linkUrl(link)?.pathname.match(/^\/artist\/(\d+)-[^/]*\/$/)?.[1];
+      if (key) artists.push({ item: link, key, name: link.textContent.trim(), link });
+    }
+    for (const title of document.querySelectorAll('.albumBlock a[href^="/artist/"] .artistTitle, .albumBlock .artistTitle a[href^="/artist/"], .albumListRow a[href^="/artist/"]')) {
+      const key = linkUrl(title.closest("a"))?.pathname.match(/^\/artist\/(\d+)-[^/]*\/$/)?.[1];
+      if (key && !currentPath().startsWith(`/artist/${key}-`)) artists.push({ item: title, key, name: title.textContent.trim(), link: title.matches("a") ? title : inlineSlot(title) });
+    }
+    markArtists(index, hrefs, artists);
+  }
+
   // The Fork's and The Drop's cards and list rows aren't links; each carries the review's ID, artist and title. Filters
   // re-render the grid without changing the address, so the count starts over once an item it counted is gone.
   function scanFork(index, hrefs) {
@@ -2586,6 +2986,7 @@
       resetTally();
       scanned = new WeakMap();
     }
+    const credits = [];
     for (const card of document.querySelectorAll(".album-card[data-album-id], .list-row[data-album-id]")) {
       const id = card.dataset.albumId;
       if (alreadyScanned(card, id)) continue;
@@ -2611,7 +3012,9 @@
       countItem(id, owned, { label: `${artist} – ${title}`, el: card, how: "artist and title", download, note });
       if (owned) placeMarker(link, owned, hrefs, "artist and title", cover, note);
       placeGet(link, download, cover);
+      credits.push({ item: artistCell, key: symbolKey(artist), name: artist, link: inlineSlot(artistCell) });
     }
+    markArtists(index, hrefs, credits);
   }
 
   // Pages that swap their results without reloading start a new count when the address changes. Items that stay on
@@ -2693,7 +3096,7 @@
     }
 
     const refresh = (fresh) => {
-      for (const marker of document.querySelectorAll(".lbm")) marker.remove();
+      for (const root of [document, ...watchedRoots]) for (const marker of root.querySelectorAll(".lbm")) marker.remove();
       for (const dimmed of document.querySelectorAll(".lbm-dimmed")) dimmed.classList.remove("lbm-dimmed");
       scanned = new WeakMap();
       marked = new WeakSet();
@@ -2705,7 +3108,7 @@
       reloadArr();
       if (!markerObserver) document.addEventListener("visibilitychange", () => document.hidden || reloadArr());
     }
-    const emptyIndex = (errors = {}) => ({ entries: {}, groups: [], titlesByArtist: {}, markers: {}, errors });
+    const emptyIndex = (errors = {}) => ({ entries: {}, groups: [], titlesByArtist: {}, artists: { list: [], entries: {} }, markers: {}, errors });
     const failedIndex = (error) => {
       console.warn(`[Library Badges] Loading the index failed: ${error.message}`);
       return emptyIndex(Object.fromEntries(INDEX_SOURCES[kind].map(([code]) => [code, error.message])));
@@ -2736,7 +3139,7 @@
       }, 50);
     };
     markerObserver = new MutationObserver(schedule);
-    markerObserver.observe(document.body, { childList: true, subtree: true });
+    for (const root of [document.body, ...watchedRoots]) markerObserver.observe(root, { childList: true, subtree: true });
     document.addEventListener("visibilitychange", schedule);
   }
 
@@ -2746,6 +3149,9 @@
   const STYLE = `
     :host { all: initial; display: block; }
     .row { display: flex; flex-wrap: wrap; gap: 8px 10px; padding: 10px 0 14px; font: 600 12px/1 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .row.artist { padding: 6px 0 10px; }
+    .row.narrow { gap: 6px; }
+    .row.narrow .note { display: none; }
     a { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 9px; border-radius: 999px; border: 1px solid #4b5563;
       background: #151821; color: #e5e7eb; text-decoration: none; white-space: nowrap; cursor: default; }
     a[href] { cursor: pointer; }
@@ -2767,10 +3173,10 @@
   `;
   const MARKS = { checking: "…", owned: "✓", maybe: "?", missing: "✕", action: "↗", error: "!" };
 
-  function createBadgeRow(anchor, position = "afterend") {
-    document.getElementById("library-badges")?.remove();
+  function createBadgeRow(anchor, position = "afterend", hostId = "library-badges") {
+    document.getElementById(hostId)?.remove();
     const host = document.createElement("div");
-    host.id = "library-badges";
+    host.id = hostId;
     const shadow = host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent = STYLE;
@@ -2843,7 +3249,9 @@
         title: code === "k" ? "Open slskd's search page" : `Open ${exact ? "the album" : `a search for "${albumQuery(album)}"`} in ${SERVER_NAMES[code]} to ${code === "c" ? "buy" : "download"} it`,
       });
     }
+    const showArtist = album.sideArtist && showArtistBadges(s, album.sideArtist, "library-badges-artist");
     startMarkers(s, "music", scan, (index, hrefs) => {
+      showArtist?.(index, hrefs);
       const byMbid = lookupGroup(index, album.mbids.map((id) => `mb:${id}`));
       const bySpotify = byMbid ? null : lookupGroup(index, album.spotifyIds.map((id) => `spotify:${id}`));
       const group = addTitleMatch(byMbid || bySpotify, lookupAlbum(index, album.artists, [album.title]));
@@ -2867,6 +3275,59 @@
   }
 
   // Film pages match by TMDB ID through the index, falling back to title and year.
+  // Artist badges are like an album's, for an artist with albums in (or on Spotify followed from) each library. Returns
+  // what fills them in from the index.
+  function showArtistBadges(s, page, hostId = "library-badges") {
+    const libraries = configuredCodes(s, INDEX_SOURCES.music);
+    const downloads = otherDownloaders(s, configuredCodes(s, [["d", deemix], ["t", tidarr], ["k", slskd], ["c", bandcamp]]));
+    if (!libraries.length && !downloads.length) return null;
+
+    // Searches use the localized name alone.
+    const name = page.artists[0];
+    const query = name.match(/\[([^\]]+)\]\s*$/)?.[1] || name;
+    const addBadge = createBadgeRow(page.anchor, page.position, hostId);
+    const host = document.getElementById(hostId);
+    host.shadowRoot.querySelector(".row").classList.add("artist", ...(page.narrow ? ["narrow"] : []));
+    // The row is shifted up rather than given a negative top margin, which would put it beside a floated name.
+    const [top, bottom = 0, left = 0] = page.margins;
+    host.style.position = "relative";
+    host.style.top = `${top}px`;
+    host.style.margin = `0 0 ${top + bottom}px ${left}px`;
+    const setters = libraries.map((code) => [code, addBadge(code)]);
+    for (const code of downloads) {
+      addBadge(code)("action", {
+        href: SERVERS[code].link(s, { ...page, artists: [query] }),
+        note: "search",
+        title: code === "k" ? "Open slskd's search page" : `Open a search for "${query}" in ${SERVER_NAMES[code]}`,
+      });
+    }
+    return (index, hrefs) => {
+      const found = lookupArtist(index, { name, spotifyId: page.spotifyIds[0], mbid: page.mbids[0] });
+      for (const [code, set] of setters) {
+        const server = SERVER_NAMES[code];
+        const id = found?.artist[code];
+        const note = id ? artistNote(found.artist.c, code) : "";
+        if (index.errors[code]) {
+          set("error", { title: `${server}: ${index.errors[code]}` });
+        } else if (id && found.unsure) {
+          set("maybe", { href: hrefs.artist[code](id), note, title: `Not sure: ${server} has an artist by this name, but your files are tagged with another artist's MusicBrainz ID. Click to open it and check.` });
+        } else if (id) {
+          set("owned", { href: hrefs.artist[code](id), note, title: `In ${server} (${note ? `${note}, ` : ""}matched by ${found.how})` });
+        } else if (code === "s" && page.spotifyIds[0]) {
+          set("missing", { href: hrefs.artist.s(page.spotifyIds[0]), title: "Not found in Spotify. Click to open the artist on Spotify." });
+        } else {
+          set("missing", { href: ARTIST_SEARCH[code](s, query), title: `Not found in ${server}. Click to search ${server} for "${query}".` });
+        }
+      }
+    };
+  }
+
+  function runArtistPage(s, page, scan) {
+    const show = showArtistBadges(s, page);
+    if (!show) return showSetup(page.anchor);
+    startMarkers(s, "music", scan, show);
+  }
+
   function findFilm(index, film) {
     const byId = lookupGroup(index, filmIdKeys(film));
     if (byId) return { group: byId, how: "TMDB ID" };
@@ -3069,7 +3530,8 @@
     const og = document.querySelector('meta[property="og:title"]')?.content || "";
     const split = og.lastIndexOf(", by ");
     if (!anchor || split < 0) return null;
-    return albumPage(anchor, og.slice(0, split).trim(), [og.slice(split + 5).trim()]);
+    const page = albumPage(anchor, og.slice(0, split).trim(), [og.slice(split + 5).trim()]);
+    return page && { ...page, sideArtist: parseBandcampArtist() };
   }
 
   // Discogs' header is a grid beside the cover, so the badges go at the top of the info block under the title.
@@ -3124,21 +3586,93 @@
     return { anchor, video, title };
   }
 
+  // Margins (top, bottom, left) take back the space a page already leaves around the spot, so the badges sit close under
+  // the name and line up with it. A narrow column leaves out the badges' notes.
+  function artistPage(anchor, name, { spotifyId, mbid, position, margins = [0], narrow = false } = {}) {
+    if (!anchor || !name) return null;
+    return { artist: true, anchor, position, margins, narrow, title: "", artists: [name], spotifyIds: [spotifyId].filter(Boolean), mbids: [mbid].filter(Boolean), deezerIds: [], tidalIds: [] };
+  }
+
+  // The name floats, so the badges go at the end of its box, below the float.
+  function parseRymArtist() {
+    const heading = currentPath().startsWith("/artist/") && document.querySelector("h1.artist_name_hdr");
+    if (!heading) return null;
+    const box = heading.closest(".artist_name");
+    return artistPage(box || heading, ownText(heading) || heading.textContent.trim(), box ? { position: "beforeend", margins: [-6, 0] } : {});
+  }
+
+  function parseSpotifyArtist() {
+    const spotifyId = currentPath().match(/^\/artist\/([A-Za-z0-9]+)/)?.[1];
+    const page = spotifyId && document.querySelector('[data-testid="artist-page"]');
+    const title = page?.querySelector(SPOTIFY_ENTITY_TITLE);
+    if (!title) return null;
+    const name = title.textContent.trim();
+    // The header stacks the name and the lines under it upwards from its bottom edge, so the badges can go between them.
+    let line = title;
+    for (let depth = 0; depth < 4 && line; depth++, line = line.parentElement) {
+      const style = line.parentElement && getComputedStyle(line.parentElement);
+      if (style?.display === "flex" && style.flexDirection === "column") return artistPage(line, name, { spotifyId });
+    }
+    return artistPage(page.querySelector('[data-testid="action-bar-row"]'), name, { spotifyId });
+  }
+
+  function parseDeemixArtist() {
+    const heading = /^\/artist\/\d+/.test(currentPath()) && document.querySelector(".image-header h1");
+    return heading ? artistPage(heading.closest("header") || heading, heading.textContent.trim(), { margins: [-10, -26, 24] }) : null;
+  }
+
+  function parseTidarrArtist() {
+    const heading = /^\/artist\/\d+/.test(currentPath()) && document.querySelector("h1.MuiTypography-root");
+    return heading ? artistPage(heading.closest("a") || heading, heading.textContent.trim(), { margins: [-8, -8] }) : null;
+  }
+
+  // The artist is in the sidebar, on their music page and beside each of their albums and tracks. A label's sidebar isn't
+  // an artist: its music page lists other artists' albums, and its albums are by someone else. The sidebar is narrow, so the
+  // badges go under its Follow button.
+  function parseBandcampArtist() {
+    const name = ownText(document.querySelector("#band-name-location .title"));
+    const items = document.querySelectorAll(".music-grid-item").length;
+    const og = document.querySelector('meta[property="og:title"]')?.content || "";
+    const own = items
+      ? document.querySelectorAll(".music-grid-item .artist-override").length <= items / 2
+      : og.includes(", by ") && symbolKey(og.slice(og.lastIndexOf(", by ") + 5)) === symbolKey(name);
+    if (!own) return null;
+    return artistPage(document.querySelector("#bio-container .following-actions-wrapper") || document.getElementById("band-name-location"), name, { margins: [-8], narrow: true });
+  }
+
+  function parseDiscogsArtist() {
+    const heading = discogsArtistId(currentPath()) && document.querySelector("h1");
+    if (!heading) return null;
+    const info = heading.parentElement.querySelector(':scope > [class^="info_"]');
+    return artistPage(info || heading, discogsName(heading.textContent), info ? { position: "afterbegin", margins: [-4, -6] } : {});
+  }
+
+  function parseAotyArtist() {
+    const heading = currentPath().startsWith("/artist/") && (document.querySelector(".artistHeadline") || document.querySelector("h1"));
+    return heading ? artistPage(heading, heading.textContent.trim(), { margins: [-parseFloat(getComputedStyle(heading).marginBottom) || 0] }) : null;
+  }
+
+  function parseMusicBrainzArtist() {
+    const mbid = currentPath().match(/^\/artist\/([0-9a-f-]{36})/)?.[1];
+    const heading = mbid && document.querySelector(".artistheader h1");
+    return heading ? artistPage(document.querySelector(".artistheader .subheader") || heading, (heading.querySelector("a") || heading).textContent.trim(), { mbid }) : null;
+  }
+
   // Sites where the page changes without a reload are watched and re-checked when the URL changes, or when the
   // page rebuilds the header the badges sit under.
   const SITES = [
-    { host: /(^|\.)rateyourmusic\.com$/, kind: "music", parse: parseRym, scan: scanRym },
+    { host: /(^|\.)rateyourmusic\.com$/, kind: "music", parse: () => parseRym() || parseRymArtist(), scan: scanRym },
     { host: /(^|\.)letterboxd\.com$/, kind: "films", parse: parseLetterboxd, scan: scanLetterboxd },
 
-    { host: /(^|\.)bandcamp\.com$/, kind: "music", parse: parseBandcamp, scan: scanBandcamp },
-    { host: /(^|\.)discogs\.com$/, kind: "music", parse: parseDiscogs, scan: scanDiscogs, spa: true },
-    { host: /(^|\.)albumoftheyear\.org$/, kind: "music", parse: parseAoty, scan: scanAoty },
-    { host: /(^|\.)musicbrainz\.org$/, kind: "music", parse: parseMusicBrainz, scan: scanMusicBrainz },
+    { host: /(^|\.)bandcamp\.com$/, kind: "music", parse: () => parseBandcamp() || parseBandcampArtist(), scan: scanBandcamp },
+    { host: /(^|\.)discogs\.com$/, kind: "music", parse: () => parseDiscogs() || parseDiscogsArtist(), scan: scanDiscogs, spa: true },
+    { host: /(^|\.)albumoftheyear\.org$/, kind: "music", parse: () => parseAoty() || parseAotyArtist(), scan: scanAoty },
+    { host: /(^|\.)musicbrainz\.org$/, kind: "music", parse: () => parseMusicBrainz() || parseMusicBrainzArtist(), scan: scanMusicBrainz },
     { host: /^the-(?:fork|drop-reviews)\.vercel\.app$/, kind: "music", parse: parseFork, scan: scanFork, spa: true },
     { host: /^www\.youtube\.com$/, kind: "videos", parse: parseYoutube, scan: scanYoutube, spa: true },
-    { host: /^(?:open|xpui\.app)\.spotify\.com$/, kind: "music", parse: parseSpotify, scan: scanSpotify, spa: true },
-    { origin: (s) => s.deemixUrl, kind: "music", parse: parseDeemix, scan: scanDeemix, spa: true },
-    { origin: (s) => s.tidarrUrl, kind: "music", parse: parseTidarr, scan: scanTidarr, spa: true },
+    { host: /^(?:open|xpui\.app)\.spotify\.com$/, kind: "music", parse: () => parseSpotify() || parseSpotifyArtist(), scan: scanSpotify, spa: true },
+    { origin: (s) => s.deemixUrl, kind: "music", parse: () => parseDeemix() || parseDeemixArtist(), scan: scanDeemix, spa: true },
+    { origin: (s) => s.tidarrUrl, kind: "music", parse: () => parseTidarr() || parseTidarrArtist(), scan: scanTidarr, spa: true },
     { origin: (s) => s.spicetifyLibraryUrl, kind: "music", parse: () => null, scan: scanSpicetifyLibrary, spa: true },
   ];
   const PAGE_RUNNERS = { music: runAlbumPage, films: runFilmPage, videos: runVideoPage };
@@ -3148,7 +3682,7 @@
   function runSite(s, site) {
     const page = site.parse();
     if (page) {
-      PAGE_RUNNERS[site.kind](s, page, site.scan);
+      (page.artist ? runArtistPage : PAGE_RUNNERS[site.kind])(s, page, site.scan);
       if (site.scan) scanStarted = true;
     } else if (site.scan && !scanStarted) {
       scanStarted = true;
