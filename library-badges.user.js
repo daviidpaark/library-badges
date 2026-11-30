@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Library Badges
 // @namespace    https://github.com/daviidpaark/library-badges
-// @version      0.2.0
+// @version      0.2.1
 // @description  Shows whether albums on RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify, The Fork and The Drop, films on Letterboxd and videos on YouTube are in your Navidrome, Plex, Jellyfin or Spotify library, with links to download or add what you are missing.
 // @author       daviidpaark
 // @match        https://rateyourmusic.com/*
@@ -29,7 +29,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.2.0";
+  const VERSION = "0.2.1";
   const INDEX_TTL = 6 * 60 * 60 * 1000;
   const INDEX_PAGE = 1000;
   const INDEX_VERSION = 21;
@@ -3477,6 +3477,8 @@
       const href = link.getAttribute("href");
       const video = href.match(/[?&]v=([\w-]{11})/)?.[1] || href.match(/^\/shorts\/([\w-]{11})/)?.[1];
       const preview = link.closest("ytd-video-preview");
+      // The preview's player has its own link inside the preview's. Marking both made each pass redraw them, without end.
+      if (preview && link.closest(".html5-video-player")) continue;
       if (!video || !(preview || link.querySelector("img")) || link.closest("ytd-browse[hidden], ytd-search[hidden], ytd-watch-flexy[hidden]")) continue;
       const renderer = link.closest("ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-playlist-video-renderer") || link.closest("yt-lockup-view-model");
       const poster = link.closest("ytd-thumbnail") || link.querySelector("ytd-thumbnail, yt-thumbnail-view-model") || link;

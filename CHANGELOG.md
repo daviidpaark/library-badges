@@ -5,6 +5,11 @@ All notable changes to `library-badges` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-11-30
+
+### Fixed
+- **YouTube:** Clicking videos in search and on channels works again after hovering one you have. Its preview's badge was redrawn many times a second until the page closed.
+
 ## [0.2.0] - 2026-11-30
 
 ### Changed
