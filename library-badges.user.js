@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Library Badges
 // @namespace    https://github.com/daviidpaark/library-badges
-// @version      0.2.1
-// @description  Shows whether albums on RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify, The Fork and The Drop, films on Letterboxd and videos on YouTube are in your Navidrome, Plex, Jellyfin or Spotify library, with links to download or add what you are missing.
+// @version      0.2.2
+// @description  Shows whether albums on RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify, TIDAL, Deezer, The Fork and The Drop, films on Letterboxd and videos on YouTube are in your Navidrome, Plex, Jellyfin or Spotify library, with links to download or add what you are missing.
 // @author       daviidpaark
 // @match        https://rateyourmusic.com/*
 // @match        https://letterboxd.com/*
@@ -15,6 +15,9 @@
 // @match        https://the-drop-reviews.vercel.app/*
 // @match        https://www.youtube.com/*
 // @match        https://open.spotify.com/*
+// @match        https://tidal.com/*
+// @match        https://listen.tidal.com/*
+// @match        https://www.deezer.com/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -29,7 +32,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.2.1";
+  const VERSION = "0.2.2";
   const INDEX_TTL = 6 * 60 * 60 * 1000;
   const INDEX_PAGE = 1000;
   const INDEX_VERSION = 21;
@@ -39,7 +42,10 @@
   // requests go through fetch (so each server has to allow Spotify's origin), saved values live in IndexedDB (the
   // library index is too big for localStorage) and the commands in a Library Badges submenu of the profile menu.
   const IN_SPOTIFY = typeof GM_xmlhttpRequest !== "function" && typeof Spicetify !== "undefined";
-  const gm = IN_SPOTIFY ? spicetifyApi() : { request: GM_xmlhttpRequest, get: GM_getValue, set: GM_setValue, menu: GM_registerMenuCommand, ready: () => Promise.resolve() };
+  // Inside TIDAL's desktop app a TidaLuna plugin loads this file and provides the same functions, plus notify, copy,
+  // paste and albumInfo, which reads an album TIDAL has already loaded (its artist page cards name no artist).
+  const HOST = (typeof GM_xmlhttpRequest !== "function" && globalThis.libraryBadgesHost) || null;
+  const gm = HOST || (IN_SPOTIFY ? spicetifyApi() : { request: GM_xmlhttpRequest, get: GM_getValue, set: GM_setValue, menu: GM_registerMenuCommand, ready: () => Promise.resolve() });
 
   // Spotify's app keeps its address at /index.html and tracks pages in its own history.
   function currentPath() {
@@ -1542,6 +1548,7 @@
     .lbm a:focus-visible { outline: 2px solid #10b981 !important; outline-offset: 1px; border-radius: 3px; }
     .lbm a:hover { filter: brightness(1.3); }
     .lbm.lbm-poster { position: absolute !important; z-index: 5; margin: 4px 0 0 4px !important; }
+    :is(.chakra-aspect-ratio, [data-testid="album_top_result_cover"]) > .lbm.lbm-poster { inset: 0 auto auto 0; height: auto; overflow: visible; }
     ytd-thumbnail > .lbm.lbm-poster, yt-thumbnail-view-model > .lbm.lbm-poster { top: 0; left: 0; }
     .lbm-have { display: contents; }
     .lbm-sep { width: 1px; height: 12px; background: #6b7280; }
@@ -1556,11 +1563,14 @@
     .lbm-dimmed:hover img { opacity: 1 !important; }
     .lbm.lbm-unmonitored { opacity: 0.55; }
     .lbm-get a { align-items: center; gap: 3px; color: inherit !important; line-height: 14px !important; }
+    .lbm-row :is(.lbm-pill, .lbm:not(.lbm-artist)) { padding: 1px 3px !important; box-shadow: none; }
     .lbm-slot ~ .lbm { align-self: center; }
     .lbm.lbm-artist { display: inline !important; margin: 0 !important; padding: 0 !important; background: none !important; box-shadow: none; vertical-align: baseline; word-spacing: 3px; }
     .lbm.lbm-artist.lbm-boxed { display: flex !important; align-self: center; margin-left: 6px !important; }
     .lbm-artist > .lbm-pill { margin: 0 !important; }
     :is([data-testid="tracklist-row"], .main-trackList-trackListRow) :is(.lbm-pill, .lbm-line > .lbm) { padding: 1px 3px !important; box-shadow: none; }
+    [data-test="grid-item-detail-text-title-artist"]:has(+ .lbm)::after { content: none !important; }
+    [data-test="grid-item-detail-text-title-artist"] + .lbm:has(~ a)::after { content: ","; margin-right: 0.5ch; }
     .rl-card-artist + .lbm.lbm-artist.lbm-boxed { flex: none; margin: 0 auto 0 0 !important; }
     .lbm-label:has(> .lbm) { font-size: 0 !important; margin-top: 4px; text-decoration: none !important; }
     .lbm-label > .lbm.lbm-artist { word-spacing: 0; }
@@ -2309,7 +2319,7 @@
   }
 
   // Bars pages keep at the bottom of the window, which the counter sits above.
-  const BOTTOM_BARS = '[data-testid="now-playing-bar"], .Root__now-playing-bar, ytd-miniplayer[active]';
+  const BOTTOM_BARS = '[data-testid="now-playing-bar"], .Root__now-playing-bar, ytd-miniplayer[active], [data-test="footer-player"], #page_player > *';
 
   function placeTally() {
     if (!tally.host?.isConnected) return;
@@ -3010,7 +3020,7 @@
   // cover big enough takes the icons, otherwise they go after the title.
   function markAlbums(index, hrefs, albums, page) {
     trackTallyPage(page);
-    for (const { item, key, title, artists, link, poster, spotifyId, transient, ownedOnly } of albums) {
+    for (const { item, key, title, artists, link, poster, spotifyId, deezerIds, transient, ownedOnly } of albums) {
       if (!key || !title || !(artists.length || spotifyId) || !link || alreadyScanned(item, key)) continue;
       for (const old of item.querySelectorAll(".lbm")) old.remove();
       for (const dimmed of item.querySelectorAll(".lbm-dimmed")) dimmed.classList.remove("lbm-dimmed");
@@ -3018,7 +3028,7 @@
       const group = addTitleMatch(bySpotify, lookupAlbum(index, artists, [title]));
       const how = bySpotify ? "Spotify album ID" : "artist and title";
       const owned = orderedOwned(group, "music");
-      const download = wantsDownload("music", group, { artists, title });
+      const download = wantsDownload("music", group, { artists, title, deezerIds });
       if (!transient) countItem(key, owned, { label: artists.length ? `${artists.join(", ")} – ${title}` : title, el: item, how, download });
       if (owned) placeMarker(link, owned, hrefs, how, poster);
       if (!ownedOnly) placeGet(link, download, poster);
@@ -3097,8 +3107,11 @@
       const spotifyId = item.getAttribute("aria-labelledby").match(/spotify:artist:([A-Za-z0-9]+)/)?.[1];
       const titleEl = item.querySelector('[data-encore-id="cardTitle"]');
       if (!titleEl) continue;
-      titleEl.classList.add("lbm-flow");
-      artists.push({ item, key: spotifyId, name: titleEl.textContent.trim(), link: inlineSlot(titleEl), spotifyId });
+      // Your Library's sidebar cards are too narrow for icons beside the name, so they go on the "Artist" line.
+      const label = item.closest("#Desktop_LeftSidebar_Id") && item.querySelector('[data-encore-id="cardSubtitle"]');
+      if (label) label.classList.add("lbm-line", "lbm-row");
+      else titleEl.classList.add("lbm-flow");
+      artists.push({ item, key: spotifyId, name: titleEl.textContent.trim(), link: inlineSlot(label || titleEl), spotifyId });
     }
     const current = currentPath().match(/^\/artist\/([A-Za-z0-9]+)/)?.[1];
     for (const link of document.querySelectorAll('[data-encore-id="cardSubtitle"] a[href^="/artist/"]')) {
@@ -3124,6 +3137,82 @@
       markAlbums(index, hrefs, tracks);
     }
     markArtists(index, hrefs, [...artists, ...spicetifyAppArtists()]);
+  }
+
+  // TIDAL has two kinds of cards: grid items (search, collection) name their artists, and shelf cards (artist pages, home)
+  // show a year instead. The desktop app's own data names those; on the web the artist page's own shelves are the
+  // artist's, while "Appears on" is left unmarked. Random Library's cards inside TIDAL carry their IDs and artists.
+  const TIDAL_CREDIT = '[data-test="grid-item-detail-text-title-artist"]';
+
+  function tidalId(link, type) {
+    return link?.getAttribute("href")?.match(new RegExp(`/${type}/(?:[^/?]+/)?(\\d+)`))?.[1];
+  }
+
+  function tidalCredits(item) {
+    return [...new Set([...item.querySelectorAll(TIDAL_CREDIT)].map((a) => a.textContent.trim()).filter(Boolean))];
+  }
+
+  function scanTidal(index, hrefs) {
+    const albums = [];
+    const artists = [];
+    const pageArtist = tidalId({ getAttribute: () => currentPath() }, "artist");
+    const pageName = pageArtist && document.querySelector('[data-test="artist-name"]')?.textContent.trim();
+    for (const item of document.querySelectorAll('[data-test^="album-card-"]')) {
+      const id = item.dataset.test.slice("album-card-".length);
+      const link = item.querySelector('a[href*="/album/"]');
+      const shelf = item.closest('[data-test^="horizontal-list--"]')?.dataset.test || "";
+      const known = HOST?.albumInfo(id)?.artists || [];
+      const own = pageName && /ARTIST_(?!APPEARS_ON)/.test(shelf) ? [pageName] : [];
+      const credits = known.length ? known : tidalCredits(item).length ? tidalCredits(item) : own;
+      albums.push({ item, key: `tidal:${id}`, title: HOST?.albumInfo(id)?.title || link?.textContent.trim(), artists: credits, link, poster: item.firstElementChild });
+    }
+    for (const item of document.querySelectorAll('[data-test="grid-item-album"]')) {
+      const link = item.querySelector('[data-test="grid-item-detail-text-title-link"]');
+      const id = tidalId(link, "album");
+      albums.push({ item, key: id && `tidal:${id}`, title: link?.textContent.trim(), artists: tidalCredits(item), link, poster: item.querySelector('[data-test="cell-cover"]')?.parentElement });
+    }
+    for (const item of document.querySelectorAll(".rl-card[data-album-id]")) {
+      const credits = item.dataset.artists.split("\n").filter(Boolean);
+      albums.push({ item, key: `tidal:${item.dataset.albumId}`, title: item.dataset.title, artists: credits, link: item.querySelector(".rl-title"), poster: item.querySelector(".rl-art") });
+    }
+    markAlbums(index, hrefs, albums);
+
+    for (const item of document.querySelectorAll('[data-test^="artist-card-"], [data-test="grid-item-artist"]')) {
+      const link = item.querySelector('[data-test="grid-item-detail-text-title-link"], [data-test^="artist-card-"] a[href*="/artist/"], a[href*="/artist/"]:not([data-test="cell-cover"])');
+      const id = tidalId(link, "artist");
+      // Both kinds center the name in a box that clips it, inside a row the icons can join: a grid item's link holds the
+      // row, a shelf card's row holds the link.
+      const box = item.matches('[data-test="grid-item-artist"]') ? link?.firstElementChild || link : link?.closest("span")?.parentElement || link?.parentElement;
+      if (id) artists.push({ item, key: `tidal:${id}`, name: link.textContent.trim(), link: inlineSlot(box) });
+    }
+    for (const item of document.querySelectorAll(".rl-card[data-artist-id]")) {
+      const name = item.querySelector(".rl-title");
+      if (name) artists.push({ item, key: `tidal:${item.dataset.artistId}`, name: name.textContent.trim(), link: inlineSlot(item) });
+    }
+    // An album's own track list would repeat its artists on every row, and an artist's page its artist.
+    const onAlbum = /^\/album\b/.test(currentPath());
+    for (const link of document.querySelectorAll(TIDAL_CREDIT)) {
+      const id = tidalId(link, "artist");
+      const row = link.closest('[data-test^="tracklist-row"]');
+      if (id && id !== pageArtist && !(row && onAlbum)) artists.push({ item: link, key: `tidal:${id}`, name: link.textContent.trim(), link, transient: Boolean(row) });
+    }
+    for (const link of document.querySelectorAll(".rl-artists > .rl-artist")) {
+      const name = link.textContent.trim();
+      artists.push({ item: link, key: symbolKey(name), name, link });
+    }
+    // Track lists only keep the rows in view on the page, so they aren't counted, and only mark albums you have.
+    if (/^\/(?:playlist|my-collection|mix)\b/.test(currentPath())) {
+      const tracks = [];
+      for (const row of document.querySelectorAll('[data-test^="tracklist-row"]')) {
+        const link = row.querySelector('[data-test="table-cell-album"]');
+        const id = tidalId(link, "album");
+        if (!id) continue;
+        link.parentElement.classList.add("lbm-line");
+        tracks.push({ item: link.parentElement, key: `tidal:${id}`, title: link.textContent.trim(), artists: tidalCredits(row), link, poster: null, transient: true, ownedOnly: true });
+      }
+      markAlbums(index, hrefs, tracks);
+    }
+    markArtists(index, hrefs, artists);
   }
 
   // Album cards from the Random Library and Release List apps, inside Spotify and in Spicetify Library's copy of them.
@@ -3266,6 +3355,50 @@
   // Rows and cards often link an item from both its cover and its title; only one gets a marker: a cover big enough
   // to hold the icons in its corner, otherwise the title. Links remember which item they were marked for, since
   // single-page sites reuse them for other items.
+  function deezerId(link, type) {
+    return link?.getAttribute("href")?.match(new RegExp(`^/(?:[a-z]{2}/)?${type}/([0-9]+)`))?.[1];
+  }
+
+  // Deezer names the parts of its cards and track rows in data-testid. Cards cut their text off after two lines, so a
+  // line that gets icons grows instead. Rows only stay on the page while in view, so they aren't counted, and only mark
+  // albums you have.
+  function scanDeezer(index, hrefs) {
+    const current = currentPath().match(/^\/(?:[a-z]{2}\/)?artist\/(\d+)/)?.[1];
+    const albums = [];
+    const artists = [];
+    const addArtist = (link, item, transient = false) => {
+      const id = deezerId(link, "artist");
+      if (!id || id === current || !link.textContent.trim()) return;
+      link.parentElement.classList.add(transient ? "lbm-row" : "lbm-flow");
+      artists.push({ item, key: `deezer:${id}`, name: link.textContent.trim(), link, transient });
+    };
+    for (const item of document.querySelectorAll('[data-testid="album_thumbnail"], [data-testid="album_top_result_block"]')) {
+      const link = item.querySelector('[data-testid="thumbnail-title"], [data-testid="album_top_result_title"] a');
+      const id = deezerId(link, "album");
+      const credits = [...item.querySelectorAll('a[href*="/artist/"]')].filter((a) => a.textContent.trim());
+      const poster = item.matches('[data-testid="album_thumbnail"]') ? item.firstElementChild : item.querySelector('[data-testid="album_top_result_cover"]');
+      albums.push({ item, key: id && `deezer:${id}`, title: link?.textContent.trim(), artists: credits.map((a) => a.textContent.trim()), link, poster, deezerIds: [id] });
+      for (const credit of credits) addArtist(credit, credit);
+    }
+    for (const link of document.querySelectorAll('[data-testid="artist_thumbnail"] [data-testid="thumbnail-title"], [data-testid="artist_top_result_title"] a')) {
+      addArtist(link, link.closest('[data-testid="artist_thumbnail"]') || link);
+    }
+    markAlbums(index, hrefs, albums);
+
+    const tracks = [];
+    for (const link of document.querySelectorAll('a[data-testid="album"]')) {
+      const row = link.closest('[role="row"]');
+      const id = deezerId(link, "album");
+      if (!row || !id) continue;
+      const credits = [...row.querySelectorAll('a[data-testid="artist"]')].map((a) => a.textContent.trim());
+      link.parentElement.classList.add("lbm-line", "lbm-row");
+      tracks.push({ item: link.parentElement, key: `deezer:${id}`, title: link.textContent.trim(), artists: credits, link, poster: null, transient: true, ownedOnly: true });
+    }
+    markAlbums(index, hrefs, tracks);
+    for (const link of document.querySelectorAll('[role="row"] a[data-testid="artist"]')) addArtist(link, link, true);
+    markArtists(index, hrefs, artists);
+  }
+
   function linkText(link) {
     const cover = coverOf(link);
     if (cover && cover.tagName !== "IMG") return "";
@@ -3988,12 +4121,35 @@
     return page && { ...page, deezerIds: [id] };
   }
 
+  function parseDeezer() {
+    const id = currentPath().match(/^\/(?:[a-z]{2}\/)?album\/(\d+)/)?.[1];
+    const header = id && document.querySelector('[data-testid="masthead"]:has([data-testid="album-cover"])');
+    const title = header?.querySelector("h2");
+    const artists = [...(header?.querySelectorAll('[data-testid="creator-name"]') || [])].map((a) => a.textContent.trim()).filter(Boolean);
+    const page = title ? albumPage(title.parentElement.lastElementChild, title.textContent.trim(), artists) : null;
+    return page && { ...page, deezerIds: [id] };
+  }
+
+  function parseDeezerArtist() {
+    const name = /^\/(?:[a-z]{2}\/)?artist\/\d+/.test(currentPath()) && document.querySelector('[data-testid="masthead"]:has(> * > [data-testid="artist-cover"]) h2');
+    return name ? artistPage(name, name.textContent.trim()) : null;
+  }
+
   function parseTidarr() {
     const id = currentPath().match(/^\/album\/(\d+)/)?.[1];
     const titleEl = document.querySelector("h1.MuiTypography-root");
     const header = titleEl?.closest(".MuiCardContent-root");
     const artists = [...(header?.querySelectorAll(".MuiTypography-subtitle2 button") || [])].map((button) => button.textContent.trim()).filter(Boolean);
     const page = id && titleEl ? albumPage(titleEl.closest("a") || titleEl, titleEl.textContent.trim(), artists) : null;
+    return page && { ...page, tidalIds: [id] };
+  }
+
+  function parseTidal() {
+    const id = currentPath().match(/^\/album\/(?:[^/]+\/)?(\d+)/)?.[1];
+    const header = id && document.querySelector('[data-test="main"] [data-test="meta-release-date"]')?.closest('[class*="_detailContainer"]');
+    const title = header?.querySelector('[data-test="title"]');
+    const line = header?.querySelector('[data-test="meta-release-date"]').parentElement.parentElement;
+    const page = title ? albumPage(line, title.textContent.trim(), tidalCredits(header)) : null;
     return page && { ...page, tidalIds: [id] };
   }
 
@@ -4105,6 +4261,11 @@
     return artistPage(page.querySelector('[data-testid="action-bar-row"]'), name, { spotifyId });
   }
 
+  function parseTidalArtist() {
+    const name = /^\/artist\/(?:[^/]+\/)?\d+/.test(currentPath()) && document.querySelector('[data-test="artist-profile-header"] [data-test="artist-name"]');
+    return name ? artistPage(name.parentElement, name.textContent.trim()) : null;
+  }
+
   function parseDeemixArtist() {
     const heading = /^\/artist\/\d+/.test(currentPath()) && document.querySelector(".image-header h1");
     return heading ? artistPage(heading.closest("header") || heading, heading.textContent.trim(), { margins: [-10, -26, 24] }) : null;
@@ -4160,6 +4321,8 @@
     { host: /^the-(?:fork|drop-reviews)\.vercel\.app$/, kind: "music", parse: parseFork, scan: scanFork, spa: true },
     { host: /^www\.youtube\.com$/, kind: "videos", parse: parseYoutube, scan: scanYoutube, spa: true },
     { host: /^(?:open|xpui\.app)\.spotify\.com$/, kind: "music", parse: () => parseSpotify() || parseSpotifyArtist(), scan: scanSpotify, spa: true },
+    { host: /^(?:(?:desktop|listen)\.)?tidal\.com$/, kind: "music", parse: () => parseTidal() || parseTidalArtist(), scan: scanTidal, spa: true },
+    { host: /^www\.deezer\.com$/, kind: "music", parse: () => parseDeezer() || parseDeezerArtist(), scan: scanDeezer, spa: true },
     { origin: (s) => s.deemixUrl, kind: "music", parse: () => parseDeemix() || parseDeemixArtist(), scan: scanDeemix, spa: true },
     { origin: (s) => s.tidarrUrl, kind: "music", parse: () => parseTidarr() || parseTidarrArtist(), scan: scanTidarr, spa: true },
     { origin: (s) => s.spicetifyLibraryUrl, kind: "music", parse: () => null, scan: scanSpicetifyLibrary, spa: true },
@@ -4212,19 +4375,20 @@
   }
 
   function notify(message) {
-    if (IN_SPOTIFY) Spicetify.showNotification(message);
+    if (HOST) HOST.notify(message);
+    else if (IN_SPOTIFY) Spicetify.showNotification(message);
     else alert(message);
   }
 
   // Copies every setting (including passwords and tokens) to the clipboard, or reads them back, to set up another browser.
-  // Spotify's app has no prompt dialog, so there import reads the clipboard directly.
+  // Spotify's and TIDAL's apps have no prompt dialog, so there import reads the clipboard directly.
   async function exportSettings() {
     const text = JSON.stringify(getSettings());
     try {
-      await (IN_SPOTIFY && Spicetify.Platform?.ClipboardAPI ? Spicetify.Platform.ClipboardAPI.copy(text) : navigator.clipboard.writeText(text));
+      await (HOST ? HOST.copy(text) : IN_SPOTIFY && Spicetify.Platform?.ClipboardAPI ? Spicetify.Platform.ClipboardAPI.copy(text) : navigator.clipboard.writeText(text));
       notify("Library Badges settings copied to the clipboard. They include your passwords and tokens.");
     } catch {
-      if (IN_SPOTIFY) notify("Couldn't copy the Library Badges settings to the clipboard.");
+      if (IN_SPOTIFY || HOST) notify("Couldn't copy the Library Badges settings to the clipboard.");
       else prompt("Copy your Library Badges settings (they include your passwords and tokens):", text);
     }
   }
@@ -4232,9 +4396,9 @@
   // Spotify's app refuses the browser's clipboard read, so there it goes through Spotify's own clipboard API. Settings
   // with no server addresses (an export of a fresh install) are refused rather than wiping the setup.
   async function importSettings() {
-    const paste = () => (Spicetify.Platform?.ClipboardAPI ? Spicetify.Platform.ClipboardAPI.paste() : navigator.clipboard.readText());
-    const text = IN_SPOTIFY ? await Promise.resolve().then(paste).catch(() => "") : prompt("Paste exported Library Badges settings:");
-    if (!text) return IN_SPOTIFY && notify("Copy exported Library Badges settings first, then choose Import settings.");
+    const paste = () => (HOST ? HOST.paste() : Spicetify.Platform?.ClipboardAPI ? Spicetify.Platform.ClipboardAPI.paste() : navigator.clipboard.readText());
+    const text = IN_SPOTIFY || HOST ? await Promise.resolve().then(paste).catch(() => "") : prompt("Paste exported Library Badges settings:");
+    if (!text) return (IN_SPOTIFY || HOST) && notify("Copy exported Library Badges settings first, then choose Import settings.");
     try {
       const raw = JSON.parse(text);
       if (!raw || typeof raw !== "object" || !SETTING_KEYS.some((key) => key in raw)) throw new Error("Not settings");
@@ -4243,7 +4407,7 @@
       await Promise.all(SETTING_KEYS.map((key) => gm.set(key, values[key])));
       location.reload();
     } catch {
-      notify(IN_SPOTIFY ? "The clipboard doesn't hold Library Badges settings. Export them first, then choose Import settings." : "Those aren't Library Badges settings.");
+      notify(IN_SPOTIFY || HOST ? "The clipboard doesn't hold Library Badges settings. Export them first, then choose Import settings." : "Those aren't Library Badges settings.");
     }
   }
 
