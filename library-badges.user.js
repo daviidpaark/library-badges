@@ -1564,7 +1564,7 @@
     .lbm a:focus-visible { outline: 2px solid #10b981 !important; outline-offset: 1px; border-radius: 3px; }
     .lbm a:hover { filter: brightness(1.3); }
     .lbm.lbm-poster { position: absolute !important; z-index: 5; margin: 4px 0 0 4px !important; }
-    .cover-art > .lbm.lbm-poster { z-index: 6; }
+    :is(.cover-art, .grid-items-cover-image-image) > .lbm.lbm-poster { z-index: 20; }
     .grid-items-item-main-text:has(.lbm) { width: auto !important; max-width: none !important; }
     .grid-items-item-main-text > a:has(+ .lbm) { display: inline !important; }
     :is(.chakra-aspect-ratio, [data-testid="album_top_result_cover"]) > .lbm.lbm-poster { inset: 0 auto auto 0; height: auto; overflow: visible; }
@@ -4455,7 +4455,8 @@
       const url = linkUrl(link);
       const parts = url?.hostname === location.hostname ? url.pathname.split("/").slice(2) : [];
       const artist = parts[0] === "+noredirect" ? parts[1] : parts.length === 1 && !parts[0].startsWith("+") ? parts[0] : null;
-      if (!artist || artist === pageArtist || coverOf(link) || !link.textContent.trim() || link.closest(`${LASTFM_SKIP}, .lbm`)) continue;
+      // An album tile's artist line is too narrow beside its play count, so only the album is marked there.
+      if (!artist || artist === pageArtist || coverOf(link) || !link.textContent.trim() || link.closest(`${LASTFM_SKIP}, .grid-items-item-aux-text, .lbm`)) continue;
       artists.push({ item: link, key: `lastfm:${artist.toLowerCase()}`, name: link.textContent.trim() || lastfmName(artist), link });
     }
     markArtists(index, hrefs, artists);

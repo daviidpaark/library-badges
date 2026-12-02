@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Fork and The Drop:** Long artist names wrap instead of cutting off their icons.
 - **Album of the Year:** On the home page's best-of rows and in sidebars, an album's icons sit at the end of its title instead of beside the rating.
 - **Discogs:** Albums recommended on master and release pages are marked, and links in the closed action menus no longer are.
+- **Last.fm:** Album tiles in grids, such as a profile's top albums, show their icons on the cover and leave the artist line to the play count.
 - **TIDAL:** Albums on an artist's "Appears on" shelf and "View all" pages are matched; "Appears on" only by an exact artist (or "Various Artists") and title.
 - **Discogs:** In release lists such as label pages, an album's icons stay on its title's line instead of wrapping below it.
 - **Artists:** A name that's a block of its own keeps its icons on its line, wrapping only when they don't fit.
