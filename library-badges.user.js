@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Library Badges
 // @namespace    https://github.com/daviidpaark/library-badges
-// @version      0.2.2
-// @description  Shows whether albums on RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify, TIDAL, Deezer, The Fork and The Drop, films on Letterboxd and videos on YouTube are in your Navidrome, Plex, Jellyfin or Spotify library, with links to download or add what you are missing.
+// @version      0.2.3
+// @description  Shows whether albums on RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify, TIDAL, Deezer, Last.fm, The Fork and The Drop, films on Letterboxd and videos on YouTube are in your Navidrome, Plex, Jellyfin or Spotify library, with links to download or add what you are missing.
 // @author       daviidpaark
 // @match        https://rateyourmusic.com/*
 // @match        https://letterboxd.com/*
@@ -18,6 +18,7 @@
 // @match        https://tidal.com/*
 // @match        https://listen.tidal.com/*
 // @match        https://www.deezer.com/*
+// @match        https://www.last.fm/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -32,7 +33,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.2.2";
+  const VERSION = "0.2.3";
   const INDEX_TTL = 6 * 60 * 60 * 1000;
   const INDEX_PAGE = 1000;
   const INDEX_VERSION = 21;
@@ -220,6 +221,12 @@
       fields: [["bandcampSearch", "Bandcamp search link", "select", [["off", "Off"], ["on", "On"]]]],
     },
     {
+      code: "f",
+      name: "Last.fm",
+      hint: "Album and artist pages link to the album or artist on Last.fm.",
+      fields: [["lastfmLink", "Last.fm link", "select", [["", "On"], ["off", "Off"]]]],
+    },
+    {
       code: "l",
       name: "Letterboxd",
       hint: "Your Letterboxd username. Film badges note films you've watched in Plex or Jellyfin but haven't logged.",
@@ -243,10 +250,11 @@
   const SETTING_KEYS = SETTINGS_FORM.flatMap((group) => group.fields.map(([key]) => key));
 
   // Navidrome, Plex, Tidarr and slskd: selfh.st/icons (CC BY 4.0). Jellyfin, Spotify, Radarr, Sonarr, Letterboxd, Bandcamp and Deezer
-  // (for Deemix): Simple Icons (CC0).
+  // (for Deemix) and Last.fm: Simple Icons (CC0).
   const ICONS = {
     o: { color: "#2596BE", viewBox: "0 0 24 24", path: "M21.212 4.282c1.851 2.204 2.777 4.776 2.777 7.718 0 2.848-.867 5.344-2.602 7.489a934.355 934.355 0 0 1-2.101-2.095c-1.477-1.477-1.792-3.293-1.792-5.278 0-2.224.127-3.486 1.577-4.935l2.478-2.478a13.209 13.209 0 0 0-.337-.421Zm-17.7 16.193C1.708 18.678.6 16.59.188 14.213A11.84 11.84 0 0 1 .011 12c0-.28.006-.548.017-.802 0-.026.007-.052.022-.078.153-2.601 1.076-4.889 2.767-6.865-.108.127-.214.256-.316.387 0 0 1.351 1.346 2.329 2.323 1.408 1.409 1.726 3.215 1.726 5.151 0 1.985-.249 3.762-1.781 5.295-1.035 1.035-2.119 2.124-2.119 2.124.112.136.229.271.349.404.029-.027 1.297-1.348 2.123-2.175 1.638-1.637 1.928-3.528 1.928-5.648 0-2.072-.365-3.997-1.873-5.504a620.045 620.045 0 0 0-2.366-2.357c.168-.196.342-.388.523-.576l3.117 3.106-.194.195 1.903 1.898.547-.549L6.81 6.432l-.196.196L3.495 3.52c.01-.009.436-.416.643-.597.009.011 2.28 2.283 2.28 2.283 1.538 1.537 3.5 1.955 5.621 1.955 2.18 0 4.134-.442 5.731-2.038.907-.908 2.153-2.149 2.162-2.16.17.151.491.461.56.528l.013.013-3.111 3.028-.001.002-.197-.194-1.876 1.903.552.543 1.875-1.903-.197-.194 3.109-3.026c.193.203.377.41.553.619-.03.025-2.495 2.546-2.495 2.546-1.556 1.556-1.723 2.9-1.723 5.288 0 2.121.361 4.054 1.939 5.632a576.91 576.91 0 0 0 2.133 2.124c-.183.208-.599.645-.613.66l-3.066-3.174.195-.196-1.995-1.986-.546.549 1.995 1.986.195-.196 3.065 3.172c-.021.019-.385.362-.552.506-.01-.013-1.974-1.978-1.974-1.978-1.842-1.842-3.299-2.039-5.731-2.039-2.338 0-3.92.239-5.632 1.95-.944.944-2.078 2.085-2.089 2.099-.275-.23-.649-.594-.649-.594l3.019-3.024.199.192 1.854-1.925-.558-.538-1.854 1.926.199.191-3.016 3.022ZM12 8.672A3.33 3.33 0 0 0 8.672 12 3.33 3.33 0 0 0 12 15.328 3.33 3.33 0 0 0 15.328 12 3.33 3.33 0 0 0 12 8.672ZM4.52 2.6C6.665.867 9.162 0 12.011 0c2.88 0 5.394.88 7.541 2.639 0 0-1.215 1.209-2.136 2.13-1.496 1.496-3.334 1.892-5.377 1.892-1.985 0-3.829-.37-5.267-1.809L4.52 2.6Zm14.837 18.909a9.507 9.507 0 0 1-.342.256C16.994 23.255 14.659 24 12.011 24c-2.652 0-4.983-.745-6.993-2.235-.104-.074-.208-.15-.31-.227 0 0 1.096-1.101 2.053-2.058 1.602-1.602 3.09-1.804 5.278-1.804 2.28 0 3.651.166 5.377 1.892l1.941 1.941Z" },
     c: { color: "#629AA9", viewBox: "0 0 24 24", path: "M0 18.75l7.437-13.5H24l-7.438 13.5H0z" },
+    f: { color: "#D51007", viewBox: "0 0 24 24", path: "M10.584 17.21l-.88-2.392s-1.43 1.594-3.573 1.594c-1.897 0-3.244-1.649-3.244-4.288 0-3.382 1.704-4.591 3.381-4.591 2.42 0 3.189 1.567 3.849 3.574l.88 2.749c.88 2.666 2.529 4.81 7.285 4.81 3.409 0 5.718-1.044 5.718-3.793 0-2.227-1.265-3.381-3.63-3.931l-1.758-.385c-1.21-.275-1.567-.77-1.567-1.595 0-.934.742-1.484 1.952-1.484 1.32 0 2.034.495 2.144 1.677l2.749-.33c-.22-2.474-1.924-3.492-4.729-3.492-2.474 0-4.893.935-4.893 3.932 0 1.87.907 3.051 3.189 3.601l1.87.44c1.402.33 1.869.907 1.869 1.704 0 1.017-.99 1.43-2.86 1.43-2.776 0-3.93-1.457-4.59-3.464l-.907-2.75c-1.155-3.573-2.997-4.893-6.653-4.893C2.144 5.333 0 7.89 0 12.233c0 4.18 2.144 6.434 5.993 6.434 3.106 0 4.591-1.457 4.591-1.457z" },
     l: { color: "#00E054", viewBox: "0 0 24 24", path: "M8.224 14.352a4.447 4.447 0 0 1-3.775 2.092C1.992 16.444 0 14.454 0 12s1.992-4.444 4.45-4.444c1.592 0 2.988.836 3.774 2.092-.427.682-.673 1.488-.673 2.352s.246 1.67.673 2.352zM15.101 12c0-.864.247-1.67.674-2.352-.786-1.256-2.183-2.092-3.775-2.092s-2.989.836-3.775 2.092c.427.682.674 1.488.674 2.352s-.247 1.67-.674 2.352c.786 1.256 2.183 2.092 3.775 2.092s2.989-.836 3.775-2.092A4.42 4.42 0 0 1 15.1 12zm4.45-4.444a4.447 4.447 0 0 0-3.775 2.092c.427.682.673 1.488.673 2.352s-.246 1.67-.673 2.352a4.447 4.447 0 0 0 3.775 2.092C22.008 16.444 24 14.454 24 12s-1.992-4.444-4.45-4.444z" },
     n: { color: "#0084ff", viewBox: "0 0 512 512", path: "M256 0C114.8 0 0 114.8 0 256s114.8 256 256 256 256-114.8 256-256S397.2 0 256 0m0 491.3C126.3 491.3 20.7 385.7 20.7 256S126.3 20.7 256 20.7 491.3 126.3 491.3 256 385.7 491.3 256 491.3m0-137.9c-53.7 0-97.4-43.7-97.4-97.4s43.7-97.4 97.4-97.4 97.4 43.7 97.4 97.4-43.7 97.4-97.4 97.4m0-174.8c-42.7 0-77.4 34.7-77.4 77.4s34.7 77.4 77.4 77.4 77.4-34.7 77.4-77.4-34.7-77.4-77.4-77.4m0 235c-5.5 0-10-4.5-10-10s4.5-10 10-10c75.9 0 137.6-61.7 137.6-137.6 0-5.5 4.5-10 10-10s10 4.5 10 10c0 86.9-70.7 157.6-157.6 157.6M108.4 266c-5.5 0-10-4.5-10-10 0-86.9 70.7-157.6 157.6-157.6 5.5 0 10 4.5 10 10s-4.5 10-10 10c-75.9 0-137.6 61.7-137.6 137.6 0 5.5-4.5 10-10 10M256 459.8c-5.5 0-10-4.5-10-10s4.5-10 10-10c85.4 0 160.9-60.3 179.5-143.4 1.2-5.4 6.6-8.8 11.9-7.6 5.4 1.2 8.8 6.6 7.6 11.9-10 44.5-35.1 84.8-70.7 113.7-36.1 29.3-81.7 45.4-128.3 45.4m193.6-186.4h-.8c-5.5-.5-9.6-5.3-9.1-10.8.2-2 .2-4.3.2-6.6 0-5.5 4.5-10 10-10s10 4.5 10 10c0 2.5 0 5.4-.2 8.2-.5 5.3-4.9 9.2-10.1 9.2M62.2 266c-5.5 0-10-4.5-10-10 0-2.4 0-4.9.2-7.5.5-5.5 5.4-9.5 10.9-9.1 5.5.5 9.6 5.4 9.1 10.9-.2 1.7-.2 3.7-.2 5.7 0 5.5-4.5 10-10 10m3.8-38.6c-.7 0-1.3-.1-2-.2-5.4-1.1-8.9-6.4-7.8-11.8C75.4 120.8 159.5 52.2 256 52.2c5.5 0 10 4.5 10 10s-4.5 10-10 10c-87.1 0-162.9 61.9-180.2 147.2-1 4.7-5.2 8-9.8 8M256 284c-15.4 0-28-12.6-28-28s12.6-28 28-28 28 12.6 28 28-12.6 28-28 28m0-36c-4.4 0-8 3.6-8 8s3.6 8 8 8 8-3.6 8-8-3.6-8-8-8" },
     p: { color: "#e5a00d", viewBox: "0 0 512 512", path: "M256 70H148l108 186-108 186h108l108-186z" },
@@ -1238,8 +1246,16 @@
   // ---------------------------------------------------------------------------
   // Library index (every album or film, cached for list and grid pages)
   // ---------------------------------------------------------------------------
-  const SERVERS = { n: navidrome, p: plex, j: jellyfin, s: spotify, r: radarr, o: sonarr, d: deemix, t: tidarr, k: slskd, c: bandcamp, l: letterboxd };
-  const SERVER_NAMES = { n: "Navidrome", p: "Plex", j: "Jellyfin", s: "Spotify", r: "Radarr", o: "Sonarr", d: "Deemix", t: "Tidarr", k: "slskd", c: "Bandcamp", l: "Letterboxd" };
+  // Last.fm names albums and artists in its addresses: spaces as "+", other characters encoded.
+  const lastfmPart = (text) => encodeURIComponent(text).replace(/%20/g, "+");
+  const lastfm = {
+    configured: (s) => s.lastfmLink !== "off" && !/(^|\.)last\.fm$/.test(location.hostname),
+    test: () => reach("https://www.last.fm/"),
+    link: (s, item) => `https://www.last.fm/music/${lastfmPart(item.artists[0])}${item.title ? `/${lastfmPart(item.title)}` : ""}`,
+  };
+
+  const SERVERS = { n: navidrome, p: plex, j: jellyfin, s: spotify, r: radarr, o: sonarr, d: deemix, t: tidarr, k: slskd, c: bandcamp, f: lastfm, l: letterboxd };
+  const SERVER_NAMES = { n: "Navidrome", p: "Plex", j: "Jellyfin", s: "Spotify", r: "Radarr", o: "Sonarr", d: "Deemix", t: "Tidarr", k: "slskd", c: "Bandcamp", f: "Last.fm", l: "Letterboxd" };
   const INDEX_SOURCES = {
     music: [["n", navidrome], ["p", plex], ["j", jellyfin], ["s", spotify]],
     films: [["p", plex], ["j", jellyfin]],
@@ -1548,6 +1564,9 @@
     .lbm a:focus-visible { outline: 2px solid #10b981 !important; outline-offset: 1px; border-radius: 3px; }
     .lbm a:hover { filter: brightness(1.3); }
     .lbm.lbm-poster { position: absolute !important; z-index: 5; margin: 4px 0 0 4px !important; }
+    .cover-art > .lbm.lbm-poster { z-index: 6; }
+    .grid-items-item-main-text:has(.lbm) { width: auto !important; max-width: none !important; }
+    .grid-items-item-main-text > a:has(+ .lbm) { display: inline !important; }
     :is(.chakra-aspect-ratio, [data-testid="album_top_result_cover"]) > .lbm.lbm-poster { inset: 0 auto auto 0; height: auto; overflow: visible; }
     ytd-thumbnail > .lbm.lbm-poster, yt-thumbnail-view-model > .lbm.lbm-poster { top: 0; left: 0; }
     .lbm-have { display: contents; }
@@ -1574,8 +1593,10 @@
     .rl-card-artist + .lbm.lbm-artist.lbm-boxed { flex: none; margin: 0 auto 0 0 !important; }
     .lbm-label:has(> .lbm) { font-size: 0 !important; margin-top: 4px; text-decoration: none !important; }
     .lbm-label > .lbm.lbm-artist { word-spacing: 0; }
+    :is(.album-artist, .list-artist):has(> .lbm) { white-space: normal !important; text-overflow: clip !important; }
     .lbm-flow:has(> .lbm) { display: block !important; white-space: normal !important; -webkit-line-clamp: none !important; }
     .lbm-flow:has(> .lbm) > :not(.lbm) { display: inline !important; }
+    .lbm-wide { max-width: none !important; }
     .lbm-line:has(> .lbm) { display: flex !important; align-items: center; }
     .lbm-line > * { min-width: 0; }
     .lbm-line > .lbm { flex: none; align-self: center; order: 9; }
@@ -2318,15 +2339,15 @@
     else if (panel.contains(card.anchor)) closeCard();
   }
 
-  // Bars pages keep at the bottom of the window, which the counter sits above.
-  const BOTTOM_BARS = '[data-testid="now-playing-bar"], .Root__now-playing-bar, ytd-miniplayer[active], [data-test="footer-player"], #page_player > *';
+  // Bars and notices pages keep at the bottom of the window, which the counter sits above.
+  const BOTTOM_BARS = '[data-testid="now-playing-bar"], .Root__now-playing-bar, ytd-miniplayer[active], [data-test="footer-player"], #page_player > *, #dropLaunch, div.footer[class*="css-"], .MuiSpeedDial-root';
 
   function placeTally() {
     if (!tally.host?.isConnected) return;
     let bottom = 16;
     for (const bar of document.querySelectorAll(BOTTOM_BARS)) {
       const box = bar.getBoundingClientRect();
-      if (box.height && box.bottom > innerHeight - 40 && box.right > innerWidth - 80 && box.top < innerHeight) bottom = Math.max(bottom, innerHeight - box.top + 12);
+      if (box.height && box.bottom > innerHeight - 80 && box.right > innerWidth - 80 && box.top < innerHeight) bottom = Math.max(bottom, innerHeight - box.top + 12);
     }
     bottom = `${Math.round(Math.min(bottom, innerHeight * 0.6))}px`;
     if (tally.host.style.getPropertyValue("--bottom") !== bottom) tally.host.style.setProperty("--bottom", bottom);
@@ -2508,10 +2529,14 @@
       const download = wantsDownload("music", group, { artists: [slugText(match[1])], title: text, deezerIds: mediaIds(media, "deezer"), tidalIds: mediaIds(media, "tidal") });
       countItem(url.pathname.replace(/\/$/, ""), owned, { label: `${slugText(match[1])} – ${text}`, el: link, how, download });
       const cover = rymCover(link);
-      removeMarkers(link);
+      // A title that's a block of its own (New Music's lists) takes the icons at the end of its text, not on a line below.
+      const block = !cover && getComputedStyle(link).display === "block";
+      if (block) link.classList.add("lbm-flow");
+      const at = block ? inlineSlot(link) : link;
+      removeMarkers(at);
       if (cover) removeMarkers(cover);
-      if (owned) placeMarker(link, owned, hrefs, how, cover);
-      placeGet(link, download, cover);
+      if (owned) placeMarker(at, owned, hrefs, how, cover);
+      placeGet(at, download, cover);
     }
     markArtists(index, hrefs, rymArtists());
   }
@@ -2531,11 +2556,14 @@
   // RateYourMusic's charts, lists, search results and other pages link each artist. An artist's own page only marks the
   // info box (members, related artists), a release page none, and prose (reviews, biographies) is left alone.
   function rymArtists() {
-    if (currentPath().startsWith("/release/")) return [];
-    const within = currentPath().startsWith("/artist/") ? ".artist_info " : "";
+    // A release page marks its credits, apart from the release's own artists.
+    const release = currentPath().startsWith("/release/");
+    const within = release ? ".section_credits " : currentPath().startsWith("/artist/") ? ".artist_info " : "";
+    const own = release ? new Set([...document.querySelectorAll(".album_info a.artist")].map((a) => linkUrl(a)?.pathname.replace(/\/$/, ""))) : null;
     return [...document.querySelectorAll(`${within}a[href^="/artist/"]`)]
+      .filter((link) => !own?.has(linkUrl(link)?.pathname.replace(/\/$/, "")))
       .filter((link) => /^\/artist\/[^/]+\/?$/.test(linkUrl(link).pathname) && linkUrl(link).pathname !== currentPath()
-        && link.textContent.trim() && !link.closest(within ? ".lbm" : ".rendered_text, .lbm"))
+        && link.textContent.trim() && !link.closest(within ? ".lbm" : ".rendered_text, .ui_breadcrumb_frame, .lbm"))
       .map((link) => {
         // A localized name comes after the original one.
         const original = link.querySelector(".ui_name_locale_original")?.textContent.trim();
@@ -2776,10 +2804,11 @@
   const discogsAlbums = linkScanner('a[href*="/master/"], a[href*="/release/"]', "music",
     (url) => {
       const [, type, id] = url.pathname.match(/^\/(?:[a-z]{2}\/)?(master|release)\/(\d+)/) || [];
-      if (!type || (type === "release" && /^\/(?:[a-z]{2}\/)?(?:master|release)\//.test(currentPath()))) return null;
-      return `${type}:${id}`;
+      return type ? `${type}:${id}` : null;
     },
     (index, link, key, label) => {
+      // A master or release page's other links to releases are its own versions; only its recommendations are other albums.
+      if (key.startsWith("release:") && /^\/(?:[a-z]{2}\/)?(?:master|release)\//.test(currentPath()) && !link.closest("#release-recommendations")) return { skip: true };
       const pageArtist = /^\/(?:[a-z]{2}\/)?artist\//.test(currentPath()) ? document.querySelector("h1")?.textContent : "";
       // The artist comes from the item's own card; a link outside any card (Discogs' "Random Item") is skipped. Only
       // Discogs' own links count, since other userscripts add MusicBrainz artist and release links beside them.
@@ -2791,9 +2820,14 @@
       const artist = discogsName(pageArtist || own(card, 'a[href*="/artist/"]')[0]?.textContent || "");
       if (!artist) return { skip: true };
       const item = { artists: [artist], title: label };
+      // List rows cap the title's width well short of the next column, so the icons after a long title would wrap.
+      const cell = !coverOf(link) && link.closest('tr[class*="textWithCoversRow"] td');
+      for (let el = link.parentElement; cell && el && cell.contains(el); el = el.parentElement) {
+        if (getComputedStyle(el).maxWidth !== "none") el.classList.add("lbm-wide");
+      }
       return { group: lookupAlbum(index, item.artists, [label]), how: "artist and title", label: `${artist} – ${label}`, item };
     },
-    '[class*="versionsTextWithCoversRow"], [class*="mobileStacked"], [class*="mobileVersions"]');
+    '[class*="versionsTextWithCoversRow"], [class*="mobileStacked"], [class*="mobileVersions"], [class*="actionsDropdown"]');
 
   // Discogs' header is in a shadow root, so its search suggestions need their own styles and observer.
   const watchedRoots = new Set();
@@ -2843,7 +2877,7 @@
       for (const link of document.querySelectorAll('a[href*="/artist/"]')) {
         const url = linkUrl(link);
         const id = url?.hostname === location.hostname && !url.search && discogsArtistId(url.pathname);
-        if (!id || id === current || coverOf(link) || link.closest('[class*="listing-card-kind-artist"], [class*="profileText"], footer, .lbm')) continue;
+        if (!id || id === current || coverOf(link) || link.closest('[class*="listing-card-kind-artist"], [class*="profileText"], [class*="actionsDropdown"], footer, .lbm')) continue;
         artists.push({ item: link, key: id, name: discogsName(link.textContent), link });
       }
     }
@@ -2851,7 +2885,7 @@
   }
 
   // Bandcamp lists albums in artist discography grids and "more from" sidebars (singles there link to their track
-  // page), recommendations under albums, track pages (the album they're from), fan collections, search results, the discover page, the homepage's live sales feed and
+  // page), recommendations under albums, track pages (the album they're from), fan collections, search results, the discover page and
   // the players in Bandcamp Daily articles. The discover page reuses its cards for other albums when the filters
   // change, so each card remembers which album it was marked for.
   function musicGridArtists(doc, band) {
@@ -2899,12 +2933,6 @@
       const link = item.querySelector('a[href*="/album/"], a[href*="/track/"]');
       const artist = pageArtist === band ? band : sidebarArtists?.get(link ? linkUrl(link)?.pathname : "");
       items.push({ item, link, title: ownText(link) || link?.textContent.trim(), artist, poster: item.closest("li")?.querySelector("a.thumbthumb") });
-    }
-    // Physical sales name the package instead of the album; only digital sales show the album's own art.
-    for (const item of document.querySelectorAll(".salesfeed li.item")) {
-      if (!/\/img\/a\d+_/.test(item.querySelector(".item-img img")?.getAttribute("src") || "")) continue;
-      const link = item.querySelector('a[href*="/album/"]');
-      items.push({ item, link, title: item.querySelector("cite")?.textContent.trim(), artist: byline(item.querySelector(".item-artist")), artistEl: item.querySelector(".item-artist"), poster: item.querySelector(".item-img") });
     }
     for (const item of document.querySelectorAll(".mplayer .mpalbuminfo")) {
       const link = item.querySelector('a.mptralbum[href*="/album/"]');
@@ -3001,7 +3029,12 @@
       const marker = createArtistMarker(createStrip({ owned, hrefs: hrefs.artist, how: found.how, note, artist: name }, false));
       attachMarker(link, marker, null);
       const box = getComputedStyle(marker.parentElement);
-      if (/flex|grid/.test(box.display)) {
+      // A name that's a block of its own (bleh's cards on Last.fm) takes the icons at its end, so they follow the name
+      // and only wrap when they don't fit.
+      if (!/flex|grid/.test(box.display) && !link.classList.contains("lbm-slot") && link.matches("a") && getComputedStyle(link).display === "block") {
+        link.classList.add("lbm-flow");
+        link.append(marker);
+      } else if (/flex|grid/.test(box.display)) {
         // A box that stacks its parts would put the icons on their own line, so they go inside the name instead.
         const stacked = box.display.includes("grid") || box.flexDirection.startsWith("column") || box.flexWrap === "wrap";
         if (stacked && !link.classList.contains("lbm-slot")) {
@@ -3020,12 +3053,14 @@
   // cover big enough takes the icons, otherwise they go after the title.
   function markAlbums(index, hrefs, albums, page) {
     trackTallyPage(page);
-    for (const { item, key, title, artists, link, poster, spotifyId, deezerIds, transient, ownedOnly } of albums) {
+    for (const { item, key, title, artists, link, poster, spotifyId, deezerIds, transient, ownedOnly, exact } of albums) {
       if (!key || !title || !(artists.length || spotifyId) || !link || alreadyScanned(item, key)) continue;
       for (const old of item.querySelectorAll(".lbm")) old.remove();
       for (const dimmed of item.querySelectorAll(".lbm-dimmed")) dimmed.classList.remove("lbm-dimmed");
       const bySpotify = spotifyId ? lookupGroup(index, [`spotify:${spotifyId}`]) : null;
-      const group = addTitleMatch(bySpotify, lookupAlbum(index, artists, [title]));
+      // Albums guessed to be by the page's artist only count on an exact artist and title.
+      const byTitle = exact ? lookupGroup(index, artists.flatMap((artist) => albumKeys(artist, title))) : lookupAlbum(index, artists, [title]);
+      const group = addTitleMatch(bySpotify, byTitle);
       const how = bySpotify ? "Spotify album ID" : "artist and title";
       const owned = orderedOwned(group, "music");
       const download = wantsDownload("music", group, { artists, title, deezerIds });
@@ -3152,19 +3187,36 @@
     return [...new Set([...item.querySelectorAll(TIDAL_CREDIT)].map((a) => a.textContent.trim()).filter(Boolean))];
   }
 
+  const TIDAL_ARTISTS_KEY = "tidalArtistNames";
+  const TIDAL_ARTISTS_LIMIT = 300;
+
+  function tidalArtistName(id, name) {
+    const names = gm.get(TIDAL_ARTISTS_KEY, {});
+    if (!name || names[id] === name) return names[id] || "";
+    delete names[id];
+    names[id] = name;
+    const ids = Object.keys(names);
+    for (const old of ids.slice(0, Math.max(0, ids.length - TIDAL_ARTISTS_LIMIT))) delete names[old];
+    gm.set(TIDAL_ARTISTS_KEY, names);
+    return name;
+  }
+
   function scanTidal(index, hrefs) {
     const albums = [];
     const artists = [];
-    const pageArtist = tidalId({ getAttribute: () => currentPath() }, "artist");
-    const pageName = pageArtist && document.querySelector('[data-test="artist-name"]')?.textContent.trim();
+    const viewAll = currentPath().match(/^\/artist\/(ARTIST_\w+)\/view-all/)?.[1];
+    const pageArtist = viewAll ? new URLSearchParams(location.search).get("artistId") : tidalId({ getAttribute: () => currentPath() }, "artist");
+    const pageName = pageArtist && tidalArtistName(pageArtist, viewAll ? "" : document.querySelector('[data-test="artist-name"]')?.textContent.trim());
     for (const item of document.querySelectorAll('[data-test^="album-card-"]')) {
       const id = item.dataset.test.slice("album-card-".length);
       const link = item.querySelector('a[href*="/album/"]');
-      const shelf = item.closest('[data-test^="horizontal-list--"]')?.dataset.test || "";
+      const shelf = item.closest('[data-test^="horizontal-list--"]')?.dataset.test || viewAll || "";
       const known = HOST?.albumInfo(id)?.artists || [];
-      const own = pageName && /ARTIST_(?!APPEARS_ON)/.test(shelf) ? [pageName] : [];
+      // Cards on an artist's page name no artist. "Appears on" holds others' albums, often compilations.
+      const appearsOn = /ARTIST_APPEARS_ON/.test(shelf);
+      const own = !pageName ? [] : appearsOn ? [pageName, "Various Artists"] : /ARTIST_/.test(shelf) ? [pageName] : [];
       const credits = known.length ? known : tidalCredits(item).length ? tidalCredits(item) : own;
-      albums.push({ item, key: `tidal:${id}`, title: HOST?.albumInfo(id)?.title || link?.textContent.trim(), artists: credits, link, poster: item.firstElementChild });
+      albums.push({ item, key: `tidal:${id}`, title: HOST?.albumInfo(id)?.title || link?.textContent.trim(), artists: credits, link, poster: item.firstElementChild, exact: appearsOn && credits === own });
     }
     for (const item of document.querySelectorAll('[data-test="grid-item-album"]')) {
       const link = item.querySelector('[data-test="grid-item-detail-text-title-link"]');
@@ -3323,6 +3375,13 @@
       const links = [...item.querySelectorAll('a[href^="/album/"]')];
       const key = links[0]?.getAttribute("href");
       if (!key || key === `/album/${current}`) continue;
+      const track = !links.some((a) => a.querySelector("strong")) && item.querySelector('a[href^="/track/"]');
+      if (track) {
+        const credits = [...item.querySelectorAll('a[href^="/artist/"]')].map((a) => a.textContent.trim()).filter(Boolean);
+        links[0].parentElement.classList.add("lbm-line");
+        albums.push({ item, key, title: links[0].textContent.trim(), artists: credits, link: links[0], poster: null, transient: true, ownedOnly: true });
+        continue;
+      }
       const title = links.map((a) => a.querySelector("strong")).find(Boolean);
       const poster = links.find((a) => a.querySelector("img") && !a.querySelector(".MuiAvatar-root"));
       const artists = [...item.querySelectorAll(".MuiTypography-subtitle2 button")].map((button) => button.textContent.trim()).filter(Boolean);
@@ -3340,6 +3399,10 @@
     for (const link of document.querySelectorAll(".MuiCard-root .MuiTypography-subtitle2 button")) {
       const name = link.textContent.trim();
       if (name !== pageArtist) artists.push({ item: link, key: symbolKey(name), name, link });
+    }
+    for (const link of document.querySelectorAll('.MuiCard-root:has(a[href^="/track/"]) a[href^="/artist/"]')) {
+      const name = link.textContent.trim();
+      if (name && name !== pageArtist) artists.push({ item: link, key: link.getAttribute("href"), name, link: inlineSlot(link), transient: true });
     }
     markArtists(index, hrefs, artists);
   }
@@ -3380,7 +3443,7 @@
       albums.push({ item, key: id && `deezer:${id}`, title: link?.textContent.trim(), artists: credits.map((a) => a.textContent.trim()), link, poster, deezerIds: [id] });
       for (const credit of credits) addArtist(credit, credit);
     }
-    for (const link of document.querySelectorAll('[data-testid="artist_thumbnail"] [data-testid="thumbnail-title"], [data-testid="artist_top_result_title"] a')) {
+    for (const link of document.querySelectorAll('[data-testid="artist_thumbnail"] [data-testid="thumbnail-title"], [data-testid="artist_top_result_title"] a, aside h2 > a[href*="/artist/"]')) {
       addArtist(link, link.closest('[data-testid="artist_thumbnail"]') || link);
     }
     markAlbums(index, hrefs, albums);
@@ -3453,8 +3516,11 @@
         const download = wantsDownload(kind, found?.group, found?.item);
         const note = owned ? ownedNote(kind, found.group, found.item) : null;
         countItem(key, owned, { label: found?.label || label, el: link, how: found?.how, download, note });
-        if (owned) placeMarker(link, owned, hrefs, found.how, found.cover, note);
-        placeGet(link, download, found.cover);
+        const at = found?.slot || link;
+        if (at !== link) removeMarkers(at);
+        if (found?.cover) removeMarkers(found.cover);
+        if (owned) placeMarker(at, owned, hrefs, found.how, found.cover, note);
+        placeGet(at, download, found.cover);
       }
     };
   }
@@ -3494,12 +3560,14 @@
 
   // Artist search results, tags, an artist's relationships, and the artists credited in tables of releases or recordings.
   function musicBrainzArtists() {
-    if (/^\/(?:release|release-group|recording|work|event)\//.test(currentPath())) return [];
+    if (/^\/(?:recording|work|event)\//.test(currentPath())) return [];
+    // Release and release group pages mark the artists they credit, apart from the album's own.
+    const own = new Set([...document.querySelectorAll('.releaseheader .subheader a[href*="/artist/"], .rgheader .subheader a[href*="/artist/"]')].map((a) => a.getAttribute("href").match(/[0-9a-f-]{36}/)?.[0]));
     const artists = [];
     for (const link of document.querySelectorAll('#content a[href*="/artist/"]')) {
       const url = linkUrl(link);
       const mbid = url?.hostname === location.hostname && !url.search && url.pathname.match(/^\/artist\/([0-9a-f-]{36})$/)?.[1];
-      if (!mbid || currentPath().includes(mbid) || link.closest(".artistheader, .tabs, .annotation, .lbm")) continue;
+      if (!mbid || own.has(mbid) || currentPath().includes(mbid) || link.closest(".artistheader, .releaseheader, .rgheader, .tabs, .annotation, .lbm")) continue;
       artists.push({ item: link, key: mbid, name: link.textContent.trim(), link, mbid });
     }
     return artists;
@@ -3520,33 +3588,51 @@
       return { group: artists.length ? lookupAlbum(index, artists, [label]) : null, how: "artist and title", label: named, item };
     }, ".releaseheader, .rgheader");
 
-  // Album of the Year blocks show the artist above the title, artist pages only in the header, and chart rows
-  // "Artist - Title" in one link.
-  const aotyAlbums = linkScanner('a[href^="/album/"]', "music",
+  // Album of the Year blocks show the artist above the title, artist pages and "More by" on album pages only in the header, and chart rows
+  // "Artist - Title" in one link. Links to an album's lists, reviews and comments are left alone: only its own page ends in ".php".
+  const aotyAlbums = linkScanner('a[href^="/album/"][href*=".php"]', "music",
     (url) => url.pathname.match(/^\/album\/(\d+)-/)?.[1],
     (index, link, id, label) => {
-      const block = link.closest(".albumBlock, .albumListRow");
-      let title = block?.querySelector(".albumTitle")?.textContent.trim() || label;
-      let artist = block?.querySelector(".artistTitle")?.textContent.trim() || document.querySelector(".artistHeadline")?.textContent.trim();
+      const block = link.closest(".albumBlock, .albumListRow, .listSummaryRow, .listItemSmall") || (link.querySelector(".albumTitle") && link);
+      let title = (block?.querySelector(".albumTitle a") || block?.querySelector(".albumTitle"))?.textContent.trim() || label;
+      let artist = block?.querySelector(".artistTitle")?.textContent.trim() || document.querySelector(".artistHeadline, .albumHeadline .artist")?.textContent.trim();
       if (!artist && title.includes(" - ")) [artist, title] = [title.slice(0, title.indexOf(" - ")), title.slice(title.indexOf(" - ") + 3)];
       const artists = artist ? artistVariants({ artist }) : [];
       // The cover box holds the icons even when the cover is hidden behind a lock.
-      const cover = block?.querySelector(".image, .albumListCover") || undefined;
-      return { group: artists.length ? lookupAlbum(index, artists, [title]) : null, how: "artist and title", item: { artists, title }, cover };
+      const cover = block?.querySelector(".image, .albumListCover, .listSummaryCover") || undefined;
+      const titleLine = !cover && !coverOf(link) && link.querySelector(".albumTitle");
+      if (titleLine) titleLine.classList.add("lbm-flow");
+      return { group: artists.length ? lookupAlbum(index, artists, [title]) : null, how: "artist and title", item: { artists, title }, cover, slot: titleLine ? inlineSlot(titleLine) : null };
     });
 
-  // Related artists, search results and other artist cards, and the members and related projects in an artist page's
-  // details. Their images are round, so the icons go after the name.
+  // Related artists, search results and other artist cards, the members and related projects in an artist page's
+  // details, and the artist above or under each album. Some lists and sidebars name the artist without linking them, so
+  // artists are counted by name. Artist images are round, so the icons go after the name.
   function scanAoty(index, hrefs) {
     aotyAlbums(index, hrefs);
+    const artistId = (link) => linkUrl(link)?.pathname.match(/^\/artist\/(\d+)-[^/]*\/$/)?.[1];
+    const pageArtist = document.querySelector(".artistHeadline")?.textContent.trim();
     const artists = [];
-    for (const link of document.querySelectorAll('.artistBlock .name a, .artistBlockDetailed .name a, .artistTopBox .detailRow a[href^="/artist/"]')) {
-      const key = linkUrl(link)?.pathname.match(/^\/artist\/(\d+)-[^/]*\/$/)?.[1];
-      if (key) artists.push({ item: link, key, name: link.textContent.trim(), link });
+    const addArtist = (item, link, slot) => {
+      const name = item.textContent.trim();
+      if (link ? artistId(link) : name) artists.push({ item, key: symbolKey(name), name, link: slot });
+    };
+    for (const link of document.querySelectorAll('.artistBlock .name a, .artistBlockDetailed .name a, .artistTopBox .detailRow a[href^="/artist/"]')) addArtist(link, link, link);
+    // An album page's credits (producers, writers, featured artists), apart from the album's own artist.
+    if (currentPath().startsWith("/album/")) {
+      const own = new Set([...document.querySelectorAll('.albumHeadline .artist a[href^="/artist/"]')].map(artistId));
+      for (const link of document.querySelectorAll('.albumTopBox.info .detailRow a[href^="/artist/"], .trackListTable .featuredArtists a[href^="/artist/"]')) {
+        if (!own.has(artistId(link))) addArtist(link, link, link);
+      }
     }
-    for (const title of document.querySelectorAll('.albumBlock a[href^="/artist/"] .artistTitle, .albumBlock .artistTitle a[href^="/artist/"], .albumListRow a[href^="/artist/"]')) {
-      const key = linkUrl(title.closest("a"))?.pathname.match(/^\/artist\/(\d+)-[^/]*\/$/)?.[1];
-      if (key && !currentPath().startsWith(`/artist/${key}-`)) artists.push({ item: title, key, name: title.textContent.trim(), link: title.matches("a") ? title : inlineSlot(title) });
+    for (const title of document.querySelectorAll('.artistTitle, .albumListRow a[href^="/artist/"]')) {
+      const links = title.matches("a") ? [title] : [...title.querySelectorAll('a[href^="/artist/"]')];
+      const outer = title.closest('a[href^="/artist/"]');
+      if (links.length) {
+        for (const link of links) if (!currentPath().startsWith(`/artist/${artistId(link)}-`)) addArtist(link, link, link);
+      } else if (outer ? !currentPath().startsWith(`/artist/${artistId(outer)}-`) : title.textContent.trim() !== pageArtist) {
+        addArtist(title, outer, inlineSlot(title));
+      }
     }
     markArtists(index, hrefs, artists);
   }
@@ -3871,6 +3957,7 @@
         title: code === "k" ? "Open slskd's search page" : `Open ${exact ? "the album" : `a search for "${albumQuery(album)}"`} in ${SERVER_NAMES[code]} to ${code === "c" ? "buy" : "download"} it`,
       });
     }
+    if (lastfm.configured(s)) addBadge("f")("action", { href: lastfm.link(s, album), verb: "Open", title: `Open "${albumQuery(album)}" on Last.fm` });
     const showArtist = album.sideArtist && showArtistBadges(s, album.sideArtist, "library-badges-artist");
     startMarkers(s, "music", scan, (index, hrefs) => {
       showArtist?.(index, hrefs);
@@ -3923,6 +4010,7 @@
         title: code === "k" ? "Open slskd's search page" : `Open a search for "${query}" in ${SERVER_NAMES[code]}`,
       });
     }
+    if (lastfm.configured(s)) addBadge("f")("action", { href: lastfm.link(s, { artists: [query] }), verb: "Open", title: `Open ${query} on Last.fm` });
     return (index, hrefs) => {
       const found = lookupArtist(index, { name, spotifyId: page.spotifyIds[0], mbid: page.mbids[0] });
       for (const [code, set] of setters) {
@@ -4302,6 +4390,77 @@
     return heading ? artistPage(heading, heading.textContent.trim(), { margins: [-parseFloat(getComputedStyle(heading).marginBottom) || 0] }) : null;
   }
 
+  // Last.fm's addresses name the artist and album (/music/Artist/Album); pages under them (+albums, +similar) start with "+".
+  function lastfmName(part) {
+    try {
+      return decodeURIComponent(part.replace(/\+/g, " ")).trim();
+    } catch {
+      return part;
+    }
+  }
+
+  function lastfmParts(pathname) {
+    const parts = pathname.replace(/^\/[a-z]{2}(?=\/music\/)/, "").split("/").slice(1);
+    return parts[0] === "music" && parts[1] && !parts[1].startsWith("+") ? parts.slice(1) : null;
+  }
+
+  // The badges go at the end of the header's title block, under the artist's name on album pages.
+  function parseLastfm() {
+    const [artist, album, ...rest] = lastfmParts(currentPath()) || [];
+    if (!album || album.startsWith("+") || album === "_" || rest.length) return null;
+    const heading = document.querySelector(".header-new-title");
+    const title = heading?.textContent.trim() || lastfmName(album);
+    const page = albumPage(lastfmHeader(heading), title, [document.querySelector(".artist-for-album, .header-new-crumb")?.textContent.trim() || lastfmName(artist)]);
+    return page && { ...page, position: "beforeend" };
+  }
+
+  function parseLastfmArtist() {
+    const [artist, more] = lastfmParts(currentPath()) || [];
+    if (!artist || (more && !more.startsWith("+"))) return null;
+    const heading = document.querySelector(".header-new-title");
+    return artistPage(lastfmHeader(heading), heading?.textContent.trim() || lastfmName(artist), { position: "beforeend" });
+  }
+
+  // bleh wraps the title in its own block (.main-info); Last.fm's own header keeps it in .header-new-info.
+  function lastfmHeader(heading) {
+    return heading?.closest(".main-info, .header-new-info") || heading?.parentElement || null;
+  }
+
+  // Album links (/music/Artist/Album) and artist links (/music/Artist, or /music/+noredirect/Artist in track lists).
+  // Track lists' small cover column is left to the album column beside it, and profiles, shouts and wikis are left alone.
+  const LASTFM_SKIP = "header, nav, .masthead, .header-new, .shout, .wiki-content, .wiki-truncate-3-lines, .user-list-item, td.chartlist-image";
+  const lastfmAlbums = linkScanner('a[href^="/music/"]', "music",
+    (url) => {
+      const [artist, album, ...rest] = lastfmParts(url.pathname) || [];
+      return album && !album.startsWith("+") && album !== "_" && !rest.length ? `${artist}/${album}` : null;
+    },
+    (index, link, key) => {
+      const [artist, title] = key.split("/").map(lastfmName);
+      const item = { artists: [artist], title };
+      // bleh's "recent 30 days" carousel turns its covers as you scroll, so its title takes the icons, centered with it.
+      if (link.matches(".campfire-title")) return { group: lookupAlbum(index, item.artists, [title]), how: "artist and title", label: `${artist} – ${title}`, item, slot: inlineSlot(link) };
+      // Cards keep their cover image beside the title, not in its link (an empty link covers the whole card), and bleh
+      // builds some cards its own way, so the album's icons go on the card's first cover big enough to hold them.
+      const card = link.closest(".js-link-block, .link-block, li");
+      const image = [...(card?.querySelectorAll("img") || [])].find((img) => img.getBoundingClientRect().width >= 100);
+      const cover = image && (image.closest(".cover-art, .media-item") || image.parentElement);
+      return { group: lookupAlbum(index, item.artists, [title]), how: "artist and title", label: `${artist} – ${title}`, item, cover: cover || undefined };
+    }, `${LASTFM_SKIP}, .link-block-cover-link`);
+
+  function scanLastfm(index, hrefs) {
+    lastfmAlbums(index, hrefs);
+    const [pageArtist] = lastfmParts(currentPath()) || [];
+    const artists = [];
+    for (const link of document.querySelectorAll('a[href^="/music/"]')) {
+      const url = linkUrl(link);
+      const parts = url?.hostname === location.hostname ? url.pathname.split("/").slice(2) : [];
+      const artist = parts[0] === "+noredirect" ? parts[1] : parts.length === 1 && !parts[0].startsWith("+") ? parts[0] : null;
+      if (!artist || artist === pageArtist || coverOf(link) || !link.textContent.trim() || link.closest(`${LASTFM_SKIP}, .lbm`)) continue;
+      artists.push({ item: link, key: `lastfm:${artist.toLowerCase()}`, name: link.textContent.trim() || lastfmName(artist), link });
+    }
+    markArtists(index, hrefs, artists);
+  }
+
   function parseMusicBrainzArtist() {
     const mbid = currentPath().match(/^\/artist\/([0-9a-f-]{36})/)?.[1];
     const heading = mbid && document.querySelector(".artistheader h1");
@@ -4323,6 +4482,7 @@
     { host: /^(?:open|xpui\.app)\.spotify\.com$/, kind: "music", parse: () => parseSpotify() || parseSpotifyArtist(), scan: scanSpotify, spa: true },
     { host: /^(?:(?:desktop|listen)\.)?tidal\.com$/, kind: "music", parse: () => parseTidal() || parseTidalArtist(), scan: scanTidal, spa: true },
     { host: /^www\.deezer\.com$/, kind: "music", parse: () => parseDeezer() || parseDeezerArtist(), scan: scanDeezer, spa: true },
+    { host: /^www\.last\.fm$/, kind: "music", parse: () => parseLastfm() || parseLastfmArtist(), scan: scanLastfm, spa: true },
     { origin: (s) => s.deemixUrl, kind: "music", parse: () => parseDeemix() || parseDeemixArtist(), scan: scanDeemix, spa: true },
     { origin: (s) => s.tidarrUrl, kind: "music", parse: () => parseTidarr() || parseTidarrArtist(), scan: scanTidarr, spa: true },
     { origin: (s) => s.spicetifyLibraryUrl, kind: "music", parse: () => null, scan: scanSpicetifyLibrary, spa: true },

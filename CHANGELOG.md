@@ -5,6 +5,32 @@ All notable changes to `library-badges` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.3] - 2026-12-01
+
+### Added
+- **Last.fm:** Album and artist pages, artist album lists, similar artists, search, charts, tag pages and the music home page are marked.
+- **Last.fm link:** Album and artist pages on every site link to the album or artist on Last.fm (on by default, in the settings).
+- **Credits:** Album pages on Album of the Year, RateYourMusic and MusicBrainz mark their credited artists, such as producers, writers and featured artists.
+- **Album of the Year:** Artists are marked on the year-end list aggregates, and wherever an album's artist is named without a link, as in sidebars and collaborations.
+- **Tidarr:** The home page's tracks mark their artist, and their album when you have it.
+- **Deezer:** Similar artists beside an artist page are marked.
+
+### Removed
+- **Bandcamp:** The homepage's live sales feed is no longer marked.
+
+### Fixed
+- **Album of the Year:** Links to an album's lists, reviews and comments no longer get a second badge, as on the year-end list aggregates.
+- **Album of the Year:** Albums on the year-end list aggregates, in the home page's best-of rows, in sidebars and under "More by" on album pages are matched to your library instead of always showing as missing.
+- **RateYourMusic:** Song pages no longer mark the artist in the breadcrumb, which stretched it.
+- **RateYourMusic:** On New Music, an album's icons sit at the end of its title instead of on a line of their own.
+- **The Fork and The Drop:** Long artist names wrap instead of cutting off their icons.
+- **Album of the Year:** On the home page's best-of rows and in sidebars, an album's icons sit at the end of its title instead of beside the rating.
+- **Discogs:** Albums recommended on master and release pages are marked, and links in the closed action menus no longer are.
+- **TIDAL:** Albums on an artist's "Appears on" shelf and "View all" pages are matched; "Appears on" only by an exact artist (or "Various Artists") and title.
+- **Discogs:** In release lists such as label pages, an album's icons stay on its title's line instead of wrapping below it.
+- **Artists:** A name that's a block of its own keeps its icons on its line, wrapping only when they don't fit.
+- **Counter:** It moves above The Fork's launch notice and Tidarr's footer and menu button instead of covering them.
+
 ## [0.2.2] - 2026-11-30
 
 ### Added

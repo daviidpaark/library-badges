@@ -60,7 +60,7 @@ Their addresses are your own, so the script can't list them. Add them once: in V
 
 | Media | Sites | Matched by |
 | --- | --- | --- |
-| Albums | RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify (web player and [desktop app](#spotify-desktop-app)), TIDAL (web player, and its desktop app with a [TidaLuna](https://github.com/Inrixia/TidaLuna) plugin that loads this file), Deezer (web player), [The Fork](https://the-fork.vercel.app/), [The Drop](https://the-drop-reviews.vercel.app/), and your own Deemix, Tidarr and Spicetify Library | Spotify album ID (RateYourMusic, Spotify, Spicetify Library), MusicBrainz ID (MusicBrainz), otherwise artist and title |
+| Albums | RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify (web player and [desktop app](#spotify-desktop-app)), TIDAL (web player, and its desktop app with a [TidaLuna](https://github.com/Inrixia/TidaLuna) plugin that loads this file), Deezer (web player), Last.fm, [The Fork](https://the-fork.vercel.app/), [The Drop](https://the-drop-reviews.vercel.app/), and your own Deemix, Tidarr and Spicetify Library | Spotify album ID (RateYourMusic, Spotify, Spicetify Library), MusicBrainz ID (MusicBrainz), otherwise artist and title |
 | Artists | The same sites (on The Fork and The Drop, in lists only) | Spotify artist ID (Spotify, Spicetify Library), MusicBrainz ID (MusicBrainz), otherwise name |
 | Films and shows | Letterboxd | TMDB ID on film pages; title and year on lists, with a match one year off confirmed against the film's TMDB ID |
 | YouTube videos | YouTube | Video ID (see [YouTube libraries](#youtube-libraries)) |
@@ -91,6 +91,7 @@ Download and request links show whether or not you have the item, so every servi
 
 - **Albums** link to Deemix and Tidarr (straight to the album when the page links it on Deezer or Tidal, otherwise to a search), to slskd's search page and, when turned on, to a Bandcamp search where you can buy it.
 - **Artists** link to a search in Deemix, Tidarr and, when turned on, Bandcamp, and to slskd's search page.
+- **Albums and artists** also link to their page on Last.fm, last in the group (turn it off in the settings).
 - **Films** link to Radarr's movie or add page. With an API key the badge shows Radarr's state, such as "Downloaded (Bluray-1080p)", "Not added", "Monitored, missing" or "Downloading 43%". A film you only have in 720p or SD adds "upgrade from 720p".
 - **Shows** link to Sonarr, which says how complete the show is ("Complete, 62 episodes" or "50/62 episodes, 12 missing").
 
@@ -105,7 +106,7 @@ Every item on a list page gets one mark, in the corner of its cover or poster, o
 | Navidrome icon and **?**, amber, dashed | Not sure: Navidrome probably has it under another credit or title (see [Not sure](#not-sure)). Click to open that album and check. It sits in front of the ↓ when there is one. |
 | **↓** and an icon | Missing. Opens it in your default downloader. Dimmed on items no library has until you point at them. Albums use Deemix, Tidarr, slskd or Bandcamp, films Radarr, shows Sonarr. Letterboxd posters offer both Radarr and Sonarr, since they don't say which an item is. |
 
-Artists are marked wherever a page lists them: search results, band members, related artists, artist cards, beside the albums in charts and other lists, and in Spotify playlists and Liked Songs and Deezer track lists (not counted, since they only load the rows in view), where the album column also marks the albums you have. Their icons always go next to the name. Only artists in your libraries get icons; hover one for how many of their albums it has. Having some albums doesn't mean having them all, so artists get no ↓. On artist pages the badges sit under the name (on Bandcamp, under the Follow button in the sidebar, beside the artist's own albums too). Bandcamp labels get no artist badges. Search suggestions on Discogs and Spotify are marked as well, but not counted.
+Artists are marked wherever a page lists them: search results, band members, related artists, artist cards, beside the albums in charts and other lists, and in Spotify playlists and Liked Songs and Deezer track lists (not counted, since they only load the rows in view), where the album column also marks the albums you have. Album pages mark their credited artists too (producers, writers, featured artists), apart from the album's own. Their icons always go next to the name. Only artists in your libraries get icons; hover one for how many of their albums it has. Having some albums doesn't mean having them all, so artists get no ↓. On artist pages the badges sit under the name (on Bandcamp, under the Follow button in the sidebar, beside the artist's own albums too). Bandcamp labels get no artist badges. Search suggestions on Discogs and Spotify are marked as well, but not counted.
 
 Albums you have elsewhere but not in Navidrome, where downloads land, get both their library icons and the ↓.
 
@@ -135,6 +136,7 @@ A dot beside each service shows whether it's off (hollow), set up (grey), connec
 | Radarr, Sonarr | URL, optional API key | The key adds each film's or show's state, and the "on its way" icons on list pages. |
 | Deemix, Tidarr, slskd | URL | Linked to. Deemix and Tidarr also get badges once you add their addresses to the script's matches (see [Your Deemix, Tidarr and Spicetify Library](#your-deemix-tidarr-and-spicetify-library)). |
 | Bandcamp | On or off | Adds a Bandcamp search link: on album pages always, on list pages to albums missing from Navidrome. |
+| Last.fm | On or off | Links album and artist pages to the album or artist on Last.fm. On by default. |
 | Letterboxd | Username | Notes watched films you haven't logged. |
 | Display | Film details, icons on lists, ↓ on missing items, default album downloader, page counter, covers you have | Hide what you don't need, choose which downloader the ↓ opens first, and optionally dim the covers of items you have so new things stand out (hover to see them). |
 
@@ -196,7 +198,7 @@ Videos downloaded with yt-dlp into a Plex or Jellyfin movie library are recogniz
 ## Icons
 
 - Navidrome, Plex, Tidarr and slskd icons from [selfh.st/icons](https://github.com/selfhst/icons), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-- Jellyfin, Spotify, Radarr, Sonarr, Bandcamp, Letterboxd and Deezer (used for Deemix) icons from [Simple Icons](https://github.com/simple-icons/simple-icons), licensed under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- Jellyfin, Spotify, Radarr, Sonarr, Bandcamp, Letterboxd, Last.fm and Deezer (used for Deemix) icons from [Simple Icons](https://github.com/simple-icons/simple-icons), licensed under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 All product names and logos are trademarks of their respective owners.
 
