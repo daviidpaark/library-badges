@@ -1,0 +1,25 @@
+{
+  "mode": "scout",
+  "pages": [
+    ["lastfm", "https://www.last.fm/music/Radiohead"],
+    ["lastfm", "https://www.last.fm/music/Radiohead/OK+Computer"],
+    ["lastfm", "https://www.last.fm/music/Radiohead/+albums"],
+    ["lastfm", "https://www.last.fm/music/Radiohead/+similar"],
+    ["lastfm", "https://www.last.fm/search/albums?q=portishead"],
+    ["lastfm", "https://www.last.fm/charts"],
+    ["lastfm", "https://www.last.fm/tag/shoegaze/albums"],
+    ["lastfm", "https://www.last.fm/music"],
+    ["apple", "https://music.apple.com/us/new"],
+    ["apple", "https://music.apple.com/us/artist/radiohead/657515"],
+    ["apple", "https://music.apple.com/us/album/ok-computer/1097861387"],
+    ["apple", "https://music.apple.com/us/search?term=portishead"],
+    ["qobuz", "https://www.qobuz.com/us-en/shop"],
+    ["qobuz", "https://www.qobuz.com/us-en/search/albums/portishead"],
+    ["qobuz", "https://www.qobuz.com/us-en/search/artists/portishead"],
+    ["qobuz", "https://play.qobuz.com/discover"],
+    ["ytmusic", "https://music.youtube.com/"],
+    ["ytmusic", "https://music.youtube.com/search?q=portishead"],
+    ["ytmusic", "https://music.youtube.com/new_releases/albums"],
+    ["ytmusic", "https://music.youtube.com/channel/UCr_iyUANcn9OX_yy9piYoLw"]
+  ]
+}

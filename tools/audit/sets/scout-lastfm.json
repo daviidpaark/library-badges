@@ -1,0 +1,15 @@
+{
+  "mode": "scout",
+  "pages": [
+    ["lastfm", "https://www.last.fm/home"],
+    ["lastfm", "https://www.last.fm/music/Radiohead"],
+    ["lastfm", "https://www.last.fm/music/Radiohead/OK+Computer"],
+    ["lastfm", "https://www.last.fm/music/Radiohead/+albums"],
+    ["lastfm", "https://www.last.fm/music/Radiohead/+similar"],
+    ["lastfm", "https://www.last.fm/music/Radiohead/_/Paranoid+Android"],
+    ["lastfm", "https://www.last.fm/search?q=portishead"],
+    ["lastfm", "https://www.last.fm/charts"],
+    ["lastfm", "https://www.last.fm/tag/shoegaze/albums"],
+    ["lastfm", "https://www.last.fm/music"]
+  ]
+}
