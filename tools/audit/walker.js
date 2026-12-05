@@ -6,7 +6,11 @@
   // The place in the list outlives each page, so a stopped or stalled run can be resumed from the start page.
   const go = (i) => {
     GM_setValue("run", { set: SET, i, at: Date.now() });
-    location.href = PAGES[i] ? PAGES[i][1] + "#lbaudit" : HUB + "/done";
+    const target = PAGES[i] ? PAGES[i][1] + "#lbaudit" : HUB + "/done";
+    const samePage = new URL(target).href.split("#")[0] === location.href.split("#")[0];
+    location.href = target;
+    // Only the hash changed, which doesn't load the page again
+    if (samePage) location.reload();
   };
   const called = location.hash.includes("lbaudit");
   while (!document.body || document.readyState === "loading") await sleep(50);

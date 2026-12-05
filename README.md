@@ -6,7 +6,7 @@ A userscript (and [Spotify desktop extension](#spotify-desktop-app)) that shows,
 - **List pages** (charts, discographies, filmographies, watchlists, feeds, search results) mark every item: library icons for what you have, the Radarr or Sonarr icon for what's on its way, and a ↓ download button for what you're missing.
 - A **counter** in the corner shows how many of the page's items you have, and lists them all.
 
-Libraries: Navidrome, Plex, Jellyfin, Spotify (through [spicetify-library](https://github.com/daviidpaark/spicetify-library)). Downloads and requests: Radarr, Sonarr, Deemix, Tidarr, slskd and Bandcamp. Nothing is ever requested, downloaded or bought automatically; every link opens the right page, where you start it yourself.
+Libraries: Navidrome, Plex, Jellyfin, Spotify and Tidal (through [Streaming Library](https://github.com/daviidpaark/streaming-library)). Downloads and requests: Radarr, Sonarr, Deemix, Tidarr, slskd and Bandcamp. Nothing is ever requested, downloaded or bought automatically; every link opens the right page, where you start it yourself.
 
 ## Install
 
@@ -52,22 +52,22 @@ iwr -useb "https://raw.githubusercontent.com/daviidpaark/library-badges/main/uni
 curl -fsSL "https://raw.githubusercontent.com/daviidpaark/library-badges/main/uninstall.sh" | bash
 ```
 
-### Your Deemix, Tidarr and Spicetify Library
+### Your Deemix, Tidarr and Streaming Library
 
-Their addresses are your own, so the script can't list them. Add them once: in Violentmonkey, open the script, go to its **Settings** tab and add them to the custom **@match** rules (Tampermonkey: **Settings → User matches**), one line per server, for example `http://192.168.1.100:6595/*` and `http://192.168.1.100:8484/*`, plus Spicetify Library's read-only address. They must match the Deemix, Tidarr and Spicetify Library URLs in Library Badges' settings, and they're kept when the script updates.
+Their addresses are your own, so the script can't list them. Add them once: in Violentmonkey, open the script, go to its **Settings** tab and add them to the custom **@match** rules (Tampermonkey: **Settings → User matches**), one line per server, for example `http://192.168.1.100:6595/*` and `http://192.168.1.100:8484/*`, plus the read-only addresses of your Streaming Library containers. They must match the Deemix, Tidarr, Spotify Library and Tidal Library URLs in Library Badges' settings, and they're kept when the script updates.
 
 ## Supported sites
 
 | Media | Sites | Matched by |
 | --- | --- | --- |
-| Albums | RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify (web player and [desktop app](#spotify-desktop-app)), TIDAL (web player, and its desktop app with a [TidaLuna](https://github.com/Inrixia/TidaLuna) plugin that loads this file), Deezer (web player), Last.fm, [The Fork](https://the-fork.vercel.app/), [The Drop](https://the-drop-reviews.vercel.app/), and your own Deemix, Tidarr and Spicetify Library | Spotify album ID (RateYourMusic, Spotify, Spicetify Library), MusicBrainz ID (MusicBrainz), otherwise artist and title |
-| Artists | The same sites (on The Fork and The Drop, in lists only) | Spotify artist ID (Spotify, Spicetify Library), MusicBrainz ID (MusicBrainz), otherwise name |
+| Albums | RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify (web player and [desktop app](#spotify-desktop-app)), TIDAL (web player, and its desktop app with a [TidaLuna](https://github.com/Inrixia/TidaLuna) plugin that loads this file), Deezer (web player), Last.fm, [The Fork](https://the-fork.vercel.app/), [The Drop](https://the-drop-reviews.vercel.app/), and your own Deemix, Tidarr and Streaming Library | Spotify album ID (RateYourMusic, Spotify, Spotify Library), Tidal album ID (RateYourMusic, TIDAL, Tidarr, Tidal Library), MusicBrainz ID (MusicBrainz), otherwise artist and title |
+| Artists | The same sites (on The Fork and The Drop, in lists only) | Spotify artist ID (Spotify, Spotify Library), Tidal artist ID (TIDAL, Tidal Library), MusicBrainz ID (MusicBrainz), otherwise name |
 | Films and shows | Letterboxd | TMDB ID on film pages; title and year on lists, with a match one year off confirmed against the film's TMDB ID |
 | YouTube videos | YouTube | Video ID (see [YouTube libraries](#youtube-libraries)) |
 
 Every site gets badges on its item pages and icons on its list pages. Each album is marked once: Discogs' expanded versions and version tables are left alone, and RateYourMusic's Issues lists and MusicBrainz release groups only mark the digital version closest to each library's copy (the same title, then the same edition wording, then the first listed, which on RateYourMusic is the primary issue). On MusicBrainz, a copy tagged with a release ID marks that exact release, whatever its format. The Fork and The Drop have no album pages, so their review dialog gets the badges.
 
-Your own Deemix and Tidarr get badges too, so you can see what you already have before downloading it: album pages get the library badges, and search results, artist pages and Deemix's charts and favorites mark each album. Download links there leave out the downloader you're on. [Spicetify Library](https://github.com/daviidpaark/spicetify-library) marks the albums in its library, Discover and Release List tabs. These need their addresses added once (see [Your Deemix, Tidarr and Spicetify Library](#your-deemix-tidarr-and-spicetify-library)).
+Your own Deemix and Tidarr get badges too, so you can see what you already have before downloading it: album pages get the library badges, and search results, artist pages and Deemix's charts and favorites mark each album. Download links there leave out the downloader you're on. [Streaming Library](https://github.com/daviidpaark/streaming-library), for Spotify or Tidal, marks the albums in its library, Discover and Release List tabs. These need their addresses added once (see [Your Deemix, Tidarr and Streaming Library](#your-deemix-tidarr-and-streaming-library)).
 
 ## Item pages
 
@@ -132,9 +132,10 @@ A dot beside each service shows whether it's off (hollow), set up (grey), connec
 | Navidrome | Server URL, username, password, where to open albums | Uses the Subsonic API. Albums open in Navidrome's web UI or in Feishin web. |
 | Plex | Server URL, token | The server's own address (for example `https://plex.example.com:32400`), not app.plex.tv. See [Finding your Plex token](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/). |
 | Jellyfin | Server URL, API key, optional username | Create a key in **Dashboard → API Keys**. Watched state is read for that user, or the first administrator. |
-| Spotify | Spicetify Library URL | The read-only address of [spicetify-library](https://github.com/daviidpaark/spicetify-library). |
+| Spotify | Spotify Library URL | The read-only address of a [Streaming Library](https://github.com/daviidpaark/streaming-library) container for Spotify. |
+| Tidal | Tidal Library URL | The read-only address of a Streaming Library container for Tidal (`PROVIDER=tidal`). |
 | Radarr, Sonarr | URL, optional API key | The key adds each film's or show's state, and the "on its way" icons on list pages. |
-| Deemix, Tidarr, slskd | URL | Linked to. Deemix and Tidarr also get badges once you add their addresses to the script's matches (see [Your Deemix, Tidarr and Spicetify Library](#your-deemix-tidarr-and-spicetify-library)). |
+| Deemix, Tidarr, slskd | URL | Linked to. Deemix and Tidarr also get badges once you add their addresses to the script's matches (see [Your Deemix, Tidarr and Streaming Library](#your-deemix-tidarr-and-streaming-library)). |
 | Bandcamp | On or off | Adds a Bandcamp search link: on album pages always, on list pages to albums missing from Navidrome. |
 | Last.fm | On or off | Links album and artist pages to the album or artist on Last.fm. On by default. |
 | Letterboxd | Username | Notes watched films you haven't logged. |

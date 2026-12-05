@@ -5,6 +5,15 @@ All notable changes to `library-badges` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.4] - 2026-12-05
+
+### Added
+- **Tidal:** A Tidal library badge, from a [Streaming Library](https://github.com/daviidpaark/streaming-library) container for Tidal (Settings → Tidal). Albums you saved and artists you follow in Tidal get its icon, matched by Tidal album and artist ID on Tidal, Tidarr, RateYourMusic and the Tidal Library site, and by artist and title elsewhere.
+- **Tidal Library:** The Tidal Library site's cards are marked, like Spotify Library's.
+
+### Changed
+- **Spotify:** Spicetify Library is now Streaming Library; the setting reads Spotify Library URL and keeps its value.
+
 ## [0.2.3] - 2026-12-01
 
 ### Added
