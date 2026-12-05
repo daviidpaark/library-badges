@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Library Badges
 // @namespace    https://github.com/daviidpaark/library-badges
-// @version      0.2.4
+// @version      0.2.5
 // @description  Shows whether albums on RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify, TIDAL, Deezer, Last.fm, The Fork and The Drop, films on Letterboxd and videos on YouTube are in your Navidrome, Plex, Jellyfin, Spotify or Tidal library, with links to download or add what you are missing.
 // @author       daviidpaark
 // @match        https://rateyourmusic.com/*
@@ -33,7 +33,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.2.4";
+  const VERSION = "0.2.5";
   const INDEX_TTL = 6 * 60 * 60 * 1000;
   const INDEX_PAGE = 1000;
   const INDEX_VERSION = 21;
@@ -1524,12 +1524,34 @@
 
   // Returns a cached index right away when there is one. At most every 15 minutes, across all tabs, it is rebuilt in the
   // background if it expired or a service failed last time, or if a quick check shows something new in a library.
+  const indexCache = new Map();
+  const indexPending = new Map();
+
   async function loadIndex(s, kind, onRebuilt) {
-    const stored = gm.get(`index:${kind}`, null);
-    if (!stored || stored.sig !== indexSignature(s, kind)) return buildIndex(s, kind);
+    const sig = indexSignature(s, kind);
+    const cached = indexCache.get(kind);
+    const stored = cached?.sig === sig ? cached.index : gm.get(`index:${kind}`, null);
+    if (!stored || stored.sig !== sig) {
+      let pending = indexPending.get(kind);
+      if (!pending || pending.sig !== sig) {
+        const promise = buildIndex(s, kind).then((built) => {
+          indexCache.set(kind, { sig, index: built });
+          return built;
+        }).finally(() => {
+          if (indexPending.get(kind)?.promise === promise) indexPending.delete(kind);
+        });
+        pending = { sig, promise };
+        indexPending.set(kind, pending);
+      }
+      return pending.promise;
+    }
+    if (cached?.sig !== sig) indexCache.set(kind, { sig, index: stored });
     if (Date.now() - gm.get(`indexChecked:${kind}`, 0) <= FRESHNESS_CHECK) return stored;
     gm.set(`indexChecked:${kind}`, Date.now());
-    const rebuild = () => buildIndex(s, kind).then(onRebuilt, () => {});
+    const rebuild = () => buildIndex(s, kind).then((built) => {
+      indexCache.set(kind, { sig: built.sig, index: built });
+      onRebuilt?.(built);
+    }, () => {});
     if (Date.now() - stored.builtAt > INDEX_TTL || Object.keys(stored.errors || {}).length) {
       rebuild();
     } else {
@@ -1541,6 +1563,7 @@
   }
 
   function clearIndexes() {
+    indexCache.clear();
     Promise.all(["index:music", "index:films", "index:videos"].map((key) => gm.set(key, null))).then(() => location.reload());
   }
 
@@ -2145,6 +2168,8 @@
   // Counts the items on a list or grid page that are in a library, shown in the corner of the page. Clicking the
   // counter lists them, with the ones you have first; a name scrolls to the item on the page.
   const tally = { items: new Map(), host: null, open: false, tab: "items", filter: { items: "", artists: "" }, query: "", library: "", sort: "page", kind: "", hrefs: null, settings: null, version: 0, rendered: -1, countText: "" };
+  let lastTallyVersion = -1;
+  let lastTallyOpen = false;
 
   // An album is in your library once it's in Navidrome, where downloads land (any library while Navidrome isn't set
   // up); a film, show or video once any library has it.
@@ -2390,6 +2415,7 @@
   }
 
   function removeTally() {
+    lastTallyVersion = -1;
     if (!tally.host) return;
     if (tally.open) toggleTally(false);
     tally.host.remove();
@@ -2397,6 +2423,9 @@
 
   function renderTally() {
     if (tally.settings?.displayCounter === "off" || tally.items.size < 8) return removeTally();
+    if (tally.host?.isConnected && tally.version === lastTallyVersion && tally.open === lastTallyOpen) return;
+    lastTallyVersion = tally.version;
+    lastTallyOpen = tally.open;
     if (!tally.host) {
       tally.host = document.createElement("div");
       tally.host.id = "library-badges-tally";
@@ -2571,8 +2600,8 @@
       const at = block ? inlineSlot(link) : link;
       removeMarkers(at);
       if (cover) removeMarkers(cover);
-      if (owned) placeMarker(at, owned, hrefs, how, cover);
-      placeGet(at, download, cover);
+      if (owned) placeMarker(at, owned, hrefs, how, cover, null, download);
+      else placeGet(at, download, cover);
     }
     markArtists(index, hrefs, rymArtists());
   }
@@ -2654,9 +2683,7 @@
       const mark = (how) => {
         const note = ownedNote("films", found.group, film);
         countItem(slug, owned, { label: poster.dataset.itemName, el: holder, how, note });
-        renderTally();
-        placeMarker(holder, owned, hrefs, how, holder, note);
-        placeGet(holder, wantsDownload("films", found.group, film), holder);
+        placeMarker(holder, owned, hrefs, how, holder, note, wantsDownload("films", found.group, film));
       };
       const markMissing = () => {
         const download = wantsDownload("films", null, film);
@@ -2694,8 +2721,8 @@
     old.replaceWith(marker);
   }
 
-  function placeMarker(link, owned, hrefs, how, poster = coverOf(link) ? link : null, note = null) {
-    placeStrip(link, { owned, hrefs, how, note }, poster);
+  function placeMarker(link, owned, hrefs, how, poster = coverOf(link) ? link : null, note = null, download = null) {
+    placeStrip(link, { owned, hrefs, how, note, download }, poster);
     if (poster && tally.settings?.displayDim === "on" && inLibrary(owned)) poster.classList.add("lbm-dimmed");
   }
 
@@ -2707,7 +2734,7 @@
 
   // Corner icons go first in the cover, absolutely positioned without offsets, so they sit at its top-left corner
   // without the page's own elements being repositioned (sites lay covers out relative to their own containers).
-  function attachMarker(link, marker, poster) {
+  function attachMarker(link, marker, poster, fontSize = null) {
     marker.addEventListener("click", (event) => event.stopPropagation());
     if (poster) {
       const corner = poster.querySelectorAll(":scope > .lbm-poster");
@@ -2716,7 +2743,7 @@
       return;
     }
     // Icons center on the title's capitals, using the title's own size: it's often larger than the element around it.
-    marker.style.setProperty("--lbm-text", getComputedStyle(link).fontSize);
+    marker.style.setProperty("--lbm-text", fontSize || getComputedStyle(link).fontSize);
     let after = link;
     while (after.nextElementSibling?.classList.contains("lbm")) after = after.nextElementSibling;
     after.insertAdjacentElement("afterend", marker);
@@ -2849,10 +2876,13 @@
       // The artist comes from the item's own card; a link outside any card (Discogs' "Random Item") is skipped. Only
       // Discogs' own links count, since other userscripts add MusicBrainz artist and release links beside them.
       const own = (el, selector) => [...(el?.querySelectorAll(selector) || [])].filter((a) => linkUrl(a)?.hostname === location.hostname);
-      let card = link.parentElement;
-      for (let depth = 0; card && depth < 5 && !own(card, 'a[href*="/artist/"]').length; depth++) card = card.parentElement;
-      const items = new Set(own(card, 'a[href*="/master/"], a[href*="/release/"]').map((other) => other.getAttribute("href").match(/\/(?:master|release)\/(\d+)/)?.[1]));
-      if (!pageArtist && items.size > 1) return { skip: true };
+      let card = null;
+      if (!pageArtist) {
+        card = link.parentElement;
+        for (let depth = 0; card && depth < 5 && !own(card, 'a[href*="/artist/"]').length; depth++) card = card.parentElement;
+        const items = new Set(own(card, 'a[href*="/master/"], a[href*="/release/"]').map((other) => other.getAttribute("href").match(/\/(?:master|release)\/(\d+)/)?.[1]));
+        if (items.size > 1) return { skip: true };
+      }
       const artist = discogsName(pageArtist || own(card, 'a[href*="/artist/"]')[0]?.textContent || "");
       if (!artist) return { skip: true };
       const item = { artists: [artist], title: label };
@@ -3020,8 +3050,8 @@
       const download = wantsDownload("music", group, { artists: [artist], title });
       countItem(key, owned, { label: `${artist} – ${title}`, el: item, how: "artist and title", download });
       const cover = poster ?? (link.querySelector("img") ? link : null);
-      if (owned) placeMarker(link, owned, hrefs, "artist and title", cover);
-      placeGet(link, download, cover);
+      if (owned) placeMarker(link, owned, hrefs, "artist and title", cover, null, download);
+      else placeGet(link, download, cover);
     }
     for (const item of document.querySelectorAll("li.searchresult")) {
       if (item.querySelector(".itemtype")?.textContent.trim().toUpperCase() !== "ARTIST") continue;
@@ -3048,6 +3078,7 @@
   }
 
   function markArtists(index, hrefs, artists) {
+    const pending = [];
     for (const { item, key, name, link, spotifyId, mbid, transient } of artists) {
       if (!key || !name || !link) continue;
       const placed = artistMarkers.get(item);
@@ -3062,18 +3093,32 @@
       const owned = found && !found.unsure ? orderedOwned(found.artist, "music") : null;
       const note = owned ? { albums: found.artist.c } : null;
       if (!transient) countItem(`artist:${key}`, owned, { label: name, el: item, how: found?.how, note, artist: true });
-      if (!owned) continue;
-      const marker = createArtistMarker(createStrip({ owned, hrefs: hrefs.artist, how: found.how, note, artist: name }, false));
-      attachMarker(link, marker, null);
-      const box = getComputedStyle(marker.parentElement);
+      if (owned) pending.push({ item, name, link, owned, how: found.how, note });
+    }
+    // Read computed styles in one pass before inserting markers so DOM writes don't interleave with layout recalcs.
+    const measured = pending.map((entry) => {
+      const linkStyle = getComputedStyle(entry.link);
+      const parentStyle = entry.link.parentElement ? getComputedStyle(entry.link.parentElement) : null;
+      return {
+        ...entry,
+        fontSize: linkStyle.fontSize,
+        linkBlock: !entry.link.classList.contains("lbm-slot") && entry.link.matches("a") && linkStyle.display === "block",
+        parentDisplay: parentStyle?.display || "",
+        parentDirection: parentStyle?.flexDirection || "",
+        parentWrap: parentStyle?.flexWrap || "",
+      };
+    });
+    for (const { item, name, link, owned, how, note, fontSize, linkBlock, parentDisplay, parentDirection, parentWrap } of measured) {
+      const marker = createArtistMarker(createStrip({ owned, hrefs: hrefs.artist, how, note, artist: name }, false));
+      attachMarker(link, marker, null, fontSize);
       // A name that's a block of its own (bleh's cards on Last.fm) takes the icons at its end, so they follow the name
       // and only wrap when they don't fit.
-      if (!/flex|grid/.test(box.display) && !link.classList.contains("lbm-slot") && link.matches("a") && getComputedStyle(link).display === "block") {
+      if (!/flex|grid/.test(parentDisplay) && linkBlock) {
         link.classList.add("lbm-flow");
         link.append(marker);
-      } else if (/flex|grid/.test(box.display)) {
+      } else if (/flex|grid/.test(parentDisplay)) {
         // A box that stacks its parts would put the icons on their own line, so they go inside the name instead.
-        const stacked = box.display.includes("grid") || box.flexDirection.startsWith("column") || box.flexWrap === "wrap";
+        const stacked = parentDisplay.includes("grid") || parentDirection.startsWith("column") || parentWrap === "wrap";
         if (stacked && !link.classList.contains("lbm-slot")) {
           link.classList.add("lbm-flow");
           link.append(marker);
@@ -3103,8 +3148,8 @@
       const owned = orderedOwned(group, "music");
       const download = wantsDownload("music", group, { artists, title, deezerIds });
       if (!transient) countItem(key, owned, { label: artists.length ? `${artists.join(", ")} – ${title}` : title, el: item, how, download });
-      if (owned) placeMarker(link, owned, hrefs, how, poster);
-      if (!ownedOnly) placeGet(link, download, poster);
+      if (owned) placeMarker(link, owned, hrefs, how, poster, null, ownedOnly ? null : download);
+      else if (!ownedOnly) placeGet(link, download, poster);
     }
   }
 
@@ -3217,8 +3262,13 @@
   // artist's, while "Appears on" is left unmarked. Random Library's cards inside TIDAL carry their IDs and artists.
   const TIDAL_CREDIT = '[data-test="grid-item-detail-text-title-artist"]';
 
+  const TIDAL_ID_RE = {
+    album: /\/album\/(?:[^/?]+\/)?(\d+)/,
+    artist: /\/artist\/(?:[^/?]+\/)?(\d+)/,
+  };
+
   function tidalId(link, type) {
-    return link?.getAttribute("href")?.match(new RegExp(`/${type}/(?:[^/?]+/)?(\\d+)`))?.[1];
+    return link?.getAttribute("href")?.match(TIDAL_ID_RE[type])?.[1];
   }
 
   function tidalCredits(item) {
@@ -3467,8 +3517,13 @@
   // Rows and cards often link an item from both its cover and its title; only one gets a marker: a cover big enough
   // to hold the icons in its corner, otherwise the title. Links remember which item they were marked for, since
   // single-page sites reuse them for other items.
+  const DEEZER_ID_RE = {
+    album: /^\/(?:[a-z]{2}\/)?album\/([0-9]+)/,
+    artist: /^\/(?:[a-z]{2}\/)?artist\/([0-9]+)/,
+  };
+
   function deezerId(link, type) {
-    return link?.getAttribute("href")?.match(new RegExp(`^/(?:[a-z]{2}/)?${type}/([0-9]+)`))?.[1];
+    return link?.getAttribute("href")?.match(DEEZER_ID_RE[type])?.[1];
   }
 
   // Deezer names the parts of its cards and track rows in data-testid. Cards cut their text off after two lines, so a
@@ -3568,8 +3623,8 @@
         const at = found?.slot || link;
         if (at !== link) removeMarkers(at);
         if (found?.cover) removeMarkers(found.cover);
-        if (owned) placeMarker(at, owned, hrefs, found.how, found.cover, note);
-        placeGet(at, download, found.cover);
+        if (owned) placeMarker(at, owned, hrefs, found.how, found.cover, note, download);
+        else placeGet(at, download, found.cover);
       }
     };
   }
@@ -3717,8 +3772,8 @@
       const download = wantsDownload("music", group, item);
       const note = owned ? ownedNote("music", group, item) : null;
       countItem(id, owned, { label: `${artist} – ${title}`, el: card, how: "artist and title", download, note });
-      if (owned) placeMarker(link, owned, hrefs, "artist and title", cover, note);
-      placeGet(link, download, cover);
+      if (owned) placeMarker(link, owned, hrefs, "artist and title", cover, note, download);
+      else placeGet(link, download, cover);
       credits.push({ item: artistCell, key: symbolKey(artist), name: artist, link: inlineSlot(artistCell) });
     }
     markArtists(index, hrefs, credits);
@@ -3767,8 +3822,7 @@
       const note = owned ? ownedNote("videos", group, null) : null;
       if (!preview) countItem(video, owned, { label, el: link, how: "video ID", note });
       if (owned) {
-        placeMarker(link, owned, hrefs, "video ID", poster, note);
-        placeGet(link, wantsDownload("videos", group, { title: label }), poster);
+        placeMarker(link, owned, hrefs, "video ID", poster, note, wantsDownload("videos", group, { title: label }));
       }
     }
   }
@@ -3842,8 +3896,18 @@
     showPage(index);
     if (!scan || markerObserver) return;
 
+    const OWN_NODES = ".lbm, .lbm-slot, .lbm-after, #library-badges, #library-badges-tally, #library-badges-card";
+    const isOwnNode = (node) => node instanceof Element && (node.matches(OWN_NODES) || !!node.closest(OWN_NODES));
+    const hasRelevantMutation = (records) =>
+      records.some((record) => {
+        if (record.target instanceof Element && record.target.closest(OWN_NODES)) return false;
+        for (const node of record.addedNodes) if (!isOwnNode(node)) return true;
+        for (const node of record.removedNodes) if (!isOwnNode(node)) return true;
+        return false;
+      });
     let timer = null;
-    const schedule = () => {
+    const schedule = (records) => {
+      if (Array.isArray(records) && !hasRelevantMutation(records)) return;
       if (timer || document.hidden) return;
       timer = setTimeout(() => {
         timer = null;

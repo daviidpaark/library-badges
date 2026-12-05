@@ -5,6 +5,11 @@ All notable changes to `library-badges` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.5] - 2026-12-05
+
+### Fixed
+- **Performance:** Filtered out self-triggered badge mutations from `MutationObserver`, skipped redundant counter updates when unchanged, merged owned+download badge insertions into a single strip build, batched artist badge style reads before DOM writes, cached loaded library indexes in memory, guarded Discogs artist pages from redundant ancestor walks, removed an `O(N^2)` counter update inside Letterboxd's scan loop, and hoisted per-call TIDAL/Deezer regexes.
+
 ## [0.2.4] - 2026-12-05
 
 ### Added
