@@ -33,7 +33,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.2.5";
+  const VERSION = "0.2.6";
   const INDEX_TTL = 6 * 60 * 60 * 1000;
   const INDEX_PAGE = 1000;
   const INDEX_VERSION = 21;
