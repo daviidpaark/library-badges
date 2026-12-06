@@ -5,6 +5,12 @@ All notable changes to `library-badges` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.6] - 2026-12-05
+
+### Changed
+- **Page counter:** Muted the floating counter border and label when zero items on the page are in your library.
+- **Settings dialog:** Sized the settings window to its content (440–690 px) with a tighter sidebar nav so short sections no longer leave empty space.
+
 ## [0.2.5] - 2026-12-05
 
 ### Fixed

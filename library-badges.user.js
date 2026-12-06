@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Library Badges
 // @namespace    https://github.com/daviidpaark/library-badges
-// @version      0.2.5
+// @version      0.2.6
 // @description  Shows whether albums on RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify, TIDAL, Deezer, Last.fm, The Fork and The Drop, films on Letterboxd and videos on YouTube are in your Navidrome, Plex, Jellyfin, Spotify or Tidal library, with links to download or add what you are missing.
 // @author       daviidpaark
 // @match        https://rateyourmusic.com/*
@@ -298,7 +298,7 @@
       background: rgba(0, 0, 0, 0.6); color-scheme: dark; }
     :host > * { font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #e5e7eb; letter-spacing: normal; text-align: left; }
     * { box-sizing: border-box; }
-    form { width: min(760px, calc(100vw - 32px)); height: min(690px, calc(100vh - 32px)); display: flex; flex-direction: column; overflow: hidden;
+    form { width: min(760px, calc(100vw - 32px)); min-height: min(440px, calc(100vh - 32px)); max-height: min(690px, calc(100vh - 32px)); display: flex; flex-direction: column; overflow: hidden;
       background: #151821; border: 1px solid #262b36; border-radius: 12px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
     [hidden] { display: none !important; }
     header, footer { flex: none; padding: 12px 20px; display: flex; align-items: center; gap: 10px; }
@@ -306,8 +306,8 @@
     header h2 { margin: 0; font-size: 17px; color: #fff; flex: 1; }
     .main { flex: 1; min-height: 0; display: grid; grid-template-columns: 180px minmax(0, 1fr); }
     nav { overflow-y: auto; padding: 8px; border-right: 1px solid #262b36; }
-    nav small { display: block; padding: 10px 10px 4px; color: #9ca3af; font-size: 12px; }
-    nav button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 32px; padding: 4px 10px; border: none; background: none; text-align: left; }
+    nav small { display: block; padding: 7px 10px 3px; color: #9ca3af; font-size: 12px; }
+    nav button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 28px; padding: 3px 10px; border: none; background: none; text-align: left; }
     nav button[aria-current="true"] { background: #283040; color: #fff; }
     nav svg { width: 16px; height: 16px; flex: none; }
     .dot { width: 8px; height: 8px; flex: none; margin-left: auto; border-radius: 50%; background: #9ca3af; }
@@ -2435,6 +2435,7 @@
         .count, .panel { font: 600 12px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: normal; text-align: left; }
         .count { display: flex; align-items: center; gap: 8px; margin-left: auto; min-height: 36px; padding: 0 13px 0 10px; border-radius: 999px; background: rgba(21, 24, 33, 0.92); border: 1px solid #10b981;
           color: #e5e7eb; font-size: 13px; cursor: pointer; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4); }
+        .count.zero { border-color: #374151; color: #9ca3af; }
         .count:hover { background: #1f2430; }
         .ring { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#10b981 var(--part, 0%), #374151 0); -webkit-mask: radial-gradient(circle, transparent 5px, #000 5.5px); mask: radial-gradient(circle, transparent 5px, #000 5.5px); }
         .panel { display: flex; flex-direction: column; box-sizing: border-box; width: min(364px, calc(100vw - 32px)); max-height: min(60vh, calc(100vh - var(--bottom, 16px) - 60px)); margin-bottom: 8px; border-radius: 10px;
@@ -2492,6 +2493,7 @@
     if (text !== tally.countText) {
       tally.countText = text;
       const count = tally.host.shadowRoot.querySelector(".count");
+      count.classList.toggle("zero", part === 0);
       count.title = text;
       count.setAttribute("aria-label", text);
       count.querySelector(".number").textContent = part;
