@@ -5,6 +5,16 @@ All notable changes to `library-badges` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.7] - 2026-12-09
+
+### Added
+- **Apple Music:** An Apple Music library badge, from a [Streaming Library](https://github.com/daviidpaark/streaming-library) container for Apple Music (Settings → Apple Music). Albums you saved and artists you favorited in Apple Music get its icon, matched by Apple Music album and artist ID on RateYourMusic and the Apple Music Library site, and by artist and title elsewhere.
+- **Apple Music Library:** The Apple Music Library site's cards are marked, like Spotify Library's and Tidal Library's.
+
+### Changed
+- **Self-hosted library icons:** Navidrome, Plex and Jellyfin share one icon (Navidrome for music, Plex for films and videos) on list strips and item-page badge rows, while hover cards still list each server individually.
+- **Artist page counts:** Show each library's album count beside its own icon on artist page badge rows, with full details in the hover card.
+
 ## [0.2.6] - 2026-12-05
 
 ### Changed
