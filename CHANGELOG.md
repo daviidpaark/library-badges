@@ -5,6 +5,12 @@ All notable changes to `library-badges` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.8] - 2026-12-13
+
+### Added
+- **Deezer:** A Deezer library badge, from a [Streaming Library](https://github.com/daviidpaark/streaming-library) container for Deezer (Settings → Deezer). Albums you saved and artists you favorited in Deezer get its icon, matched by Deezer album and artist ID on RateYourMusic, Deezer, Deemix and the Deezer Library site, and by artist and title elsewhere.
+- **Deezer Library:** The Deezer Library site's cards are marked, like the other Streaming Library sites'.
+
 ## [0.2.7] - 2026-12-09
 
 ### Added

@@ -6,7 +6,7 @@ A userscript (and [Spotify desktop extension](#spotify-desktop-app)) that shows,
 - **List pages** (charts, discographies, filmographies, watchlists, feeds, search results) mark every item: library icons for what you have, the Radarr or Sonarr icon for what's on its way, and a ↓ download button for what you're missing.
 - A **counter** in the corner shows how many of the page's items you have, and lists them all.
 
-Libraries: Navidrome, Plex, Jellyfin, Spotify, Tidal and Apple Music (through [Streaming Library](https://github.com/daviidpaark/streaming-library)). Downloads and requests: Radarr, Sonarr, Deemix, Tidarr, slskd and Bandcamp. Nothing is ever requested, downloaded or bought automatically; every link opens the right page, where you start it yourself.
+Libraries: Navidrome, Plex, Jellyfin, Spotify, Tidal, Apple Music and Deezer (through [Streaming Library](https://github.com/daviidpaark/streaming-library)). Downloads and requests: Radarr, Sonarr, Deemix, Tidarr, slskd and Bandcamp. Nothing is ever requested, downloaded or bought automatically; every link opens the right page, where you start it yourself.
 
 ## Install
 
@@ -54,14 +54,14 @@ curl -fsSL "https://raw.githubusercontent.com/daviidpaark/library-badges/main/un
 
 ### Your Deemix, Tidarr and Streaming Library
 
-Their addresses are your own, so the script can't list them. Add them once: in Violentmonkey, open the script, go to its **Settings** tab and add them to the custom **@match** rules (Tampermonkey: **Settings → User matches**), one line per server, for example `http://192.168.1.100:6595/*` and `http://192.168.1.100:8484/*`, plus the read-only addresses of your Streaming Library containers. They must match the Deemix, Tidarr, Spotify Library, Tidal Library and Apple Music Library URLs in Library Badges' settings, and they're kept when the script updates.
+Their addresses are your own, so the script can't list them. Add them once: in Violentmonkey, open the script, go to its **Settings** tab and add them to the custom **@match** rules (Tampermonkey: **Settings → User matches**), one line per server, for example `http://192.168.1.100:6595/*` and `http://192.168.1.100:8484/*`, plus the read-only addresses of your Streaming Library containers. They must match the Deemix, Tidarr, Spotify Library, Tidal Library, Apple Music Library and Deezer Library URLs in Library Badges' settings, and they're kept when the script updates.
 
 ## Supported sites
 
 | Media | Sites | Matched by |
 | --- | --- | --- |
-| Albums | RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify (web player and [desktop app](#spotify-desktop-app)), TIDAL (web player, and its desktop app with a [TidaLuna](https://github.com/Inrixia/TidaLuna) plugin that loads this file), Deezer (web player), Last.fm, [The Fork](https://the-fork.vercel.app/), [The Drop](https://the-drop-reviews.vercel.app/), and your own Deemix, Tidarr and Streaming Library | Spotify album ID (RateYourMusic, Spotify, Spotify Library), Tidal album ID (RateYourMusic, TIDAL, Tidarr, Tidal Library), Apple Music album ID (RateYourMusic, Apple Music Library), MusicBrainz ID (MusicBrainz), otherwise artist and title |
-| Artists | The same sites (on The Fork and The Drop, in lists only) | Spotify artist ID (Spotify, Spotify Library), Tidal artist ID (TIDAL, Tidal Library), Apple Music artist ID (Apple Music Library), MusicBrainz ID (MusicBrainz), otherwise name |
+| Albums | RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify (web player and [desktop app](#spotify-desktop-app)), TIDAL (web player, and its desktop app with a [TidaLuna](https://github.com/Inrixia/TidaLuna) plugin that loads this file), Deezer (web player), Last.fm, [The Fork](https://the-fork.vercel.app/), [The Drop](https://the-drop-reviews.vercel.app/), and your own Deemix, Tidarr and Streaming Library | Spotify album ID (RateYourMusic, Spotify, Spotify Library), Tidal album ID (RateYourMusic, TIDAL, Tidarr, Tidal Library), Apple Music album ID (RateYourMusic, Apple Music Library), Deezer album ID (RateYourMusic, Deezer, Deemix, Deezer Library), MusicBrainz ID (MusicBrainz), otherwise artist and title |
+| Artists | The same sites (on The Fork and The Drop, in lists only) | Spotify artist ID (Spotify, Spotify Library), Tidal artist ID (TIDAL, Tidal Library), Apple Music artist ID (Apple Music Library), Deezer artist ID (Deezer, Deemix, Deezer Library), MusicBrainz ID (MusicBrainz), otherwise name |
 | Films and shows | Letterboxd | TMDB ID on film pages; title and year on lists, with a match one year off confirmed against the film's TMDB ID |
 | YouTube videos | YouTube | Video ID (see [YouTube libraries](#youtube-libraries)) |
 
@@ -135,6 +135,7 @@ A dot beside each service shows whether it's off (hollow), set up (grey), connec
 | Spotify | Spotify Library URL | The read-only address of a [Streaming Library](https://github.com/daviidpaark/streaming-library) container for Spotify. |
 | Tidal | Tidal Library URL | The read-only address of a Streaming Library container for Tidal (`PROVIDER=tidal`). |
 | Apple Music | Apple Music Library URL, Storefront | The read-only address of a Streaming Library container for Apple Music (`PROVIDER=apple`), and your two-letter storefront (defaults to `us`). |
+| Deezer | Deezer Library URL | The read-only address of a Streaming Library container for Deezer (`PROVIDER=deezer`). |
 | Radarr, Sonarr | URL, optional API key | The key adds each film's or show's state, and the "on its way" icons on list pages. |
 | Deemix, Tidarr, slskd | URL | Linked to. Deemix and Tidarr also get badges once you add their addresses to the script's matches (see [Your Deemix, Tidarr and Streaming Library](#your-deemix-tidarr-and-streaming-library)). |
 | Bandcamp | On or off | Adds a Bandcamp search link: on album pages always, on list pages to albums missing from Navidrome. |
@@ -200,7 +201,7 @@ Videos downloaded with yt-dlp into a Plex or Jellyfin movie library are recogniz
 ## Icons
 
 - Navidrome, Plex, Tidarr and slskd icons from [selfh.st/icons](https://github.com/selfhst/icons), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-- Jellyfin, Spotify, Radarr, Sonarr, Bandcamp, Letterboxd, Last.fm, TIDAL, Apple Music and Deezer (used for Deemix) icons from [Simple Icons](https://github.com/simple-icons/simple-icons), licensed under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- Jellyfin, Spotify, Radarr, Sonarr, Bandcamp, Letterboxd, Last.fm, TIDAL, Apple Music and Deezer (used for Deemix and Deezer) icons from [Simple Icons](https://github.com/simple-icons/simple-icons), licensed under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 All product names and logos are trademarks of their respective owners.
 

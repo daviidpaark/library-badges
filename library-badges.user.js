@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Library Badges
 // @namespace    https://github.com/daviidpaark/library-badges
-// @version      0.2.7
-// @description  Shows whether albums on RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify, TIDAL, Deezer, Last.fm, The Fork and The Drop, films on Letterboxd and videos on YouTube are in your Navidrome, Plex, Jellyfin, Spotify, Tidal or Apple Music library, with links to download or add what you are missing.
+// @version      0.2.8
+// @description  Shows whether albums on RateYourMusic, MusicBrainz, Bandcamp, Album of the Year, Discogs, Spotify, TIDAL, Deezer, Last.fm, The Fork and The Drop, films on Letterboxd and videos on YouTube are in your Navidrome, Plex, Jellyfin, Spotify, Tidal, Apple Music or Deezer library, with links to download or add what you are missing.
 // @author       daviidpaark
 // @match        https://rateyourmusic.com/*
 // @match        https://letterboxd.com/*
@@ -33,7 +33,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "0.2.7";
+  const VERSION = "0.2.8";
   const INDEX_TTL = 6 * 60 * 60 * 1000;
   const INDEX_PAGE = 1000;
   const INDEX_VERSION = 21;
@@ -194,6 +194,12 @@
       ],
     },
     {
+      code: "z",
+      name: "Deezer",
+      hint: "The read-only address of Streaming Library for Deezer (PROVIDER=deezer). Shows albums saved and artists favorited in Deezer.",
+      fields: [["deezerLibraryUrl", "Deezer Library URL", "url", "https://deezer.example.com"]],
+    },
+    {
       code: "r",
       name: "Radarr",
       hint: "Film pages and films you don't have link to Radarr's movie or add page. The API key adds whether it's monitored or downloading.",
@@ -261,11 +267,11 @@
       ],
     },
   ];
-  const URL_KEYS = ["navidromeUrl", "feishinUrl", "plexUrl", "jellyfinUrl", "spicetifyLibraryUrl", "tidalLibraryUrl", "appleLibraryUrl", "radarrUrl", "sonarrUrl", "deemixUrl", "tidarrUrl", "slskdUrl"];
+  const URL_KEYS = ["navidromeUrl", "feishinUrl", "plexUrl", "jellyfinUrl", "spicetifyLibraryUrl", "tidalLibraryUrl", "appleLibraryUrl", "deezerLibraryUrl", "radarrUrl", "sonarrUrl", "deemixUrl", "tidarrUrl", "slskdUrl"];
   const SETTING_KEYS = SETTINGS_FORM.flatMap((group) => group.fields.map(([key]) => key));
 
   // Navidrome, Plex, Tidarr and slskd: selfh.st/icons (CC BY 4.0). Jellyfin, Spotify, Radarr, Sonarr, Letterboxd, Bandcamp and Deezer
-  // (for Deemix), Last.fm, TIDAL and Apple Music: Simple Icons (CC0).
+  // (for Deemix and Deezer), Last.fm, TIDAL and Apple Music: Simple Icons (CC0).
   const ICONS = {
     o: { color: "#2596BE", viewBox: "0 0 24 24", path: "M21.212 4.282c1.851 2.204 2.777 4.776 2.777 7.718 0 2.848-.867 5.344-2.602 7.489a934.355 934.355 0 0 1-2.101-2.095c-1.477-1.477-1.792-3.293-1.792-5.278 0-2.224.127-3.486 1.577-4.935l2.478-2.478a13.209 13.209 0 0 0-.337-.421Zm-17.7 16.193C1.708 18.678.6 16.59.188 14.213A11.84 11.84 0 0 1 .011 12c0-.28.006-.548.017-.802 0-.026.007-.052.022-.078.153-2.601 1.076-4.889 2.767-6.865-.108.127-.214.256-.316.387 0 0 1.351 1.346 2.329 2.323 1.408 1.409 1.726 3.215 1.726 5.151 0 1.985-.249 3.762-1.781 5.295-1.035 1.035-2.119 2.124-2.119 2.124.112.136.229.271.349.404.029-.027 1.297-1.348 2.123-2.175 1.638-1.637 1.928-3.528 1.928-5.648 0-2.072-.365-3.997-1.873-5.504a620.045 620.045 0 0 0-2.366-2.357c.168-.196.342-.388.523-.576l3.117 3.106-.194.195 1.903 1.898.547-.549L6.81 6.432l-.196.196L3.495 3.52c.01-.009.436-.416.643-.597.009.011 2.28 2.283 2.28 2.283 1.538 1.537 3.5 1.955 5.621 1.955 2.18 0 4.134-.442 5.731-2.038.907-.908 2.153-2.149 2.162-2.16.17.151.491.461.56.528l.013.013-3.111 3.028-.001.002-.197-.194-1.876 1.903.552.543 1.875-1.903-.197-.194 3.109-3.026c.193.203.377.41.553.619-.03.025-2.495 2.546-2.495 2.546-1.556 1.556-1.723 2.9-1.723 5.288 0 2.121.361 4.054 1.939 5.632a576.91 576.91 0 0 0 2.133 2.124c-.183.208-.599.645-.613.66l-3.066-3.174.195-.196-1.995-1.986-.546.549 1.995 1.986.195-.196 3.065 3.172c-.021.019-.385.362-.552.506-.01-.013-1.974-1.978-1.974-1.978-1.842-1.842-3.299-2.039-5.731-2.039-2.338 0-3.92.239-5.632 1.95-.944.944-2.078 2.085-2.089 2.099-.275-.23-.649-.594-.649-.594l3.019-3.024.199.192 1.854-1.925-.558-.538-1.854 1.926.199.191-3.016 3.022ZM12 8.672A3.33 3.33 0 0 0 8.672 12 3.33 3.33 0 0 0 12 15.328 3.33 3.33 0 0 0 15.328 12 3.33 3.33 0 0 0 12 8.672ZM4.52 2.6C6.665.867 9.162 0 12.011 0c2.88 0 5.394.88 7.541 2.639 0 0-1.215 1.209-2.136 2.13-1.496 1.496-3.334 1.892-5.377 1.892-1.985 0-3.829-.37-5.267-1.809L4.52 2.6Zm14.837 18.909a9.507 9.507 0 0 1-.342.256C16.994 23.255 14.659 24 12.011 24c-2.652 0-4.983-.745-6.993-2.235-.104-.074-.208-.15-.31-.227 0 0 1.096-1.101 2.053-2.058 1.602-1.602 3.09-1.804 5.278-1.804 2.28 0 3.651.166 5.377 1.892l1.941 1.941Z" },
     c: { color: "#629AA9", viewBox: "0 0 24 24", path: "M0 18.75l7.437-13.5H24l-7.438 13.5H0z" },
@@ -282,6 +288,8 @@
     t: { color: "#90d8ff", viewBox: "0 0 512 512", path: "M245.3.1c-.2.1-4.2.4-9 .8-4.8.3-10.5.8-12.7 1.1-4 .5-24.4 4.2-27.7 5.1-36 9-67.8 24.4-97 47C89 61.7 85.5 64.9 73 77.5c-36.2 36.4-60.6 84.4-69.4 135.9C1.1 228.7.2 239.3.2 256.3c0 19.8 1 30.3 4.4 47.9C18.2 375.8 61.6 438 124 475.7c28.5 17.1 64.2 29.9 94.8 34 2.5.4 5.4.8 6.6 1 9.5 1.5 36.4 2 51.7 1 5-.4 9.4-.8 9.7-1s2.9-.5 5.8-.9c2.9-.3 10-1.6 15.8-2.7 14.1-3 12.8-2.6 22.8-5.8 74.6-23.4 134.3-78.5 162.9-150.4 8-20.1 12.6-37.9 16.2-62 2.3-15.5 2.3-47.2.1-64.1-6.5-49-24.2-90.4-55.2-129.5-8.5-10.7-26.4-28.7-36.5-36.8-4.1-3.2-8.3-6.6-9.2-7.4-4.6-3.8-23-15.5-32-20.3C346.9 14.3 314.4 4.4 278.9 1c-5.7-.6-33.2-1.3-33.6-.9m33.8 143.1c23.2 5.1 41.6 15.2 58.2 31.6 16.4 16.3 26.7 35.2 31.7 58.6 2.3 10.5 2.2 36.1-.1 46-3.6 15.8-9.4 29.2-18.2 42.3-7.6 11.2-24.4 27-35.5 33.3-12.6 7.1-23.5 11.3-35.7 13.9-23.4 4.7-47.5 2.5-68.4-6.7-14.8-6.5-25.2-13.5-36.4-24.8-19.1-19.1-29.7-40.8-33.3-68.2-.6-4.1-.7-20.5-.2-25 2.1-19.1 9-37.8 20-53.8 4.1-6.1 17.9-20.8 23.4-25.1 14.8-11.5 36.4-20.8 52.7-22.9 2.2-.3 4.1-.6 4.3-.9 1.2-1 31.2.3 37.5 1.7m-30.3 88.4c-6.7 2-12.3 6.9-16.2 14.1-2.5 4.7-2.4 16.7.4 22 8.3 15.5 29 18.8 41 6.4 15.9-16.4 4.2-43.6-18.6-43.2-2.3-.1-5.3.2-6.6.7" },
     k: { color: "#cbd5e1", viewBox: "0 0 512 512", path: "M484.8 60.8C459.2 45.2 424.8 37 385 37c-60.9 0-128 19.2-188.3 52.7l-.4-.2s-.1.3-.1.5c-18.3 10.1-35.9 21.4-52.6 34.1C45.8 198.5 18.4 286.9 41.5 334.2 16.2 377.3.6 422 0 475c48.6-92.7 77.8-167.8 236.3-294.2-45.2 9.7-123.5 55.7-176.2 125.6-5-40.9 27.3-106.8 99.3-161.5 9.1-6.9 18.6-13.4 28.2-19.5-7.5 23.5-5.1 17.7-20.8 50.6 23.2-21.9 38.5-35.4 61.3-73 29.7-14.6 60.6-25.5 91.2-32.1-5.1 16.8-14.7 45.2-27.8 67.8 0 0 33.1-7.1 60.5-5.5-14.9 16.5-28.4 34.4-42.1 52.7-18.7 25-38 50.9-62.8 74.9-3 2.9-5.9 5.5-8.7 8.3-38-3.7-63.2 10.6-86.7 35.7 18.6-8.7 43.5-15.8 59.1-11.5-28.8 23.3-74.1 54.2-111.4 51.7-7.1 10.8-7.5 11.1-15.3 24.1 60.5 15 136.5-46.4 181.1-89.9 26.2-25.5 46.2-52.1 65.5-77.9 39.7-53.2 74.1-99.1 150.3-116.5l31-7.1z" },
   };
+
+  ICONS.z = ICONS.d;
 
   function isAlbum(v) {
     return !v.type || v.type === "album";
@@ -365,7 +373,7 @@
     .lbm.lbm { flex: none; margin: 0 !important; box-shadow: none; opacity: 1; }
   `;
 
-  const SETTINGS_NAV = [["", ["Display", "Library gaps", "Import, export"]], ["Libraries", ["n", "p", "j", "s", "w", "a"]], ["Films and shows", ["r", "o", "l"]], ["Downloads", ["d", "t", "k", "c"]]];
+  const SETTINGS_NAV = [["", ["Display", "Library gaps", "Import, export"]], ["Libraries", ["n", "p", "j", "s", "w", "a", "z"]], ["Films and shows", ["r", "o", "l"]], ["Downloads", ["d", "t", "k", "c"]]];
 
   function openSettings() {
     if (document.getElementById("library-badges-settings")) return;
@@ -1160,6 +1168,7 @@
   const spotify = streamingLibrary("spotify", "Spotify", "spicetifyLibraryUrl", "spotifyIds");
   const tidal = streamingLibrary("tidal", "Tidal", "tidalLibraryUrl", "tidalIds");
   const apple = streamingLibrary("apple", "Apple Music", "appleLibraryUrl", "appleIds");
+  const deezerLibrary = streamingLibrary("deezer", "Deezer", "deezerLibraryUrl", "deezerIds");
 
   // ---------------------------------------------------------------------------
   // Request and download services (only linked to; nothing is requested or downloaded automatically)
@@ -1280,10 +1289,10 @@
     link: (s, item) => `https://www.last.fm/music/${lastfmPart(item.artists[0])}${item.title ? `/${lastfmPart(item.title)}` : ""}`,
   };
 
-  const SERVERS = { n: navidrome, p: plex, j: jellyfin, s: spotify, w: tidal, a: apple, r: radarr, o: sonarr, d: deemix, t: tidarr, k: slskd, c: bandcamp, f: lastfm, l: letterboxd };
-  const SERVER_NAMES = { n: "Navidrome", p: "Plex", j: "Jellyfin", s: "Spotify", w: "Tidal", a: "Apple Music", r: "Radarr", o: "Sonarr", d: "Deemix", t: "Tidarr", k: "slskd", c: "Bandcamp", f: "Last.fm", l: "Letterboxd" };
+  const SERVERS = { n: navidrome, p: plex, j: jellyfin, s: spotify, w: tidal, a: apple, z: deezerLibrary, r: radarr, o: sonarr, d: deemix, t: tidarr, k: slskd, c: bandcamp, f: lastfm, l: letterboxd };
+  const SERVER_NAMES = { n: "Navidrome", p: "Plex", j: "Jellyfin", s: "Spotify", w: "Tidal", a: "Apple Music", z: "Deezer", r: "Radarr", o: "Sonarr", d: "Deemix", t: "Tidarr", k: "slskd", c: "Bandcamp", f: "Last.fm", l: "Letterboxd" };
   const INDEX_SOURCES = {
-    music: [["n", navidrome], ["p", plex], ["j", jellyfin], ["s", spotify], ["w", tidal], ["a", apple]],
+    music: [["n", navidrome], ["p", plex], ["j", jellyfin], ["s", spotify], ["w", tidal], ["a", apple], ["z", deezerLibrary]],
     films: [["p", plex], ["j", jellyfin]],
     videos: [["p", plex], ["j", jellyfin]],
   };
@@ -1321,16 +1330,18 @@
     return [...new Set(names.map((n) => n.trim()).filter(Boolean))];
   }
 
-  // An artist is in a library that has an album credited to them, or in Spotify, Tidal or Apple Music one you follow. Artists are grouped
-  // across services by name, and on Spotify, Tidal and Apple Music by artist ID. Joined credits ("A & B") stay whole, so a duo never counts as one
+  // An artist is in a library that has an album credited to them, or in Spotify, Tidal, Apple Music or Deezer one you follow. Artists are
+  // grouped across services by name, and on Spotify, Tidal, Apple Music and Deezer by artist ID. Joined credits ("A & B") stay whole, so a duo never counts as one
   // of its members. Navidrome's MusicBrainz IDs tell artists of the same name apart.
+  const STREAM_PREFIXES = { s: "spotify", w: "tidal", a: "apple", z: "deezer" };
+
   function buildArtists(listed, records) {
     const list = [];
     const entries = Object.create(null);
     const add = (code, { id, name, mbid }) => {
       const key = symbolKey(name);
       if (!id || !key || /^various(?:artists)?$/.test(key)) return null;
-      const idKey = code === "s" ? `spotify:${id}` : code === "w" ? `tidal:${id}` : code === "a" ? `apple:${id}` : "";
+      const idKey = STREAM_PREFIXES[code] ? `${STREAM_PREFIXES[code]}:${id}` : "";
       const at = entries[idKey] ?? entries[key] ?? list.push({ _: name, c: {} }) - 1;
       entries[key] ??= at;
       if (idKey) entries[idKey] = at;
@@ -1357,7 +1368,7 @@
   }
 
   function indexSignature(s, kind) {
-    return JSON.stringify(INDEX_SOURCES[kind].filter(([, server]) => server.configured(s)).map(([code]) => code).concat(INDEX_VERSION, s.navidromeUrl, s.navidromeUser, s.navidromePassword, s.plexUrl, s.plexToken, s.jellyfinUrl, s.jellyfinApiKey, s.jellyfinUser, s.spicetifyLibraryUrl, s.tidalLibraryUrl, s.appleLibraryUrl));
+    return JSON.stringify(INDEX_SOURCES[kind].filter(([, server]) => server.configured(s)).map(([code]) => code).concat(INDEX_VERSION, s.navidromeUrl, s.navidromeUser, s.navidromePassword, s.plexUrl, s.plexToken, s.jellyfinUrl, s.jellyfinApiKey, s.jellyfinUser, s.spicetifyLibraryUrl, s.tidalLibraryUrl, s.appleLibraryUrl, s.deezerLibraryUrl));
   }
 
   function filmIdKeys(film) {
@@ -1376,19 +1387,21 @@
     return [...new Set([...keys, ...ids, ...streamKeys(item)])];
   }
 
-  // Album IDs on Spotify, Tidal and Apple Music, as index keys.
-  function streamKeys({ spotifyIds = [], tidalIds = [], appleIds = [] }) {
-    return [...spotifyIds.map((id) => `spotify:${id}`), ...tidalIds.map((id) => `tidal:${id}`), ...appleIds.map((id) => `apple:${id}`)];
+  // Album IDs on Spotify, Tidal, Apple Music and Deezer, as index keys.
+  function streamKeys({ spotifyIds = [], tidalIds = [], appleIds = [], deezerIds = [] }) {
+    return [...spotifyIds.map((id) => `spotify:${id}`), ...tidalIds.map((id) => `tidal:${id}`), ...appleIds.map((id) => `apple:${id}`), ...deezerIds.map((id) => `deezer:${id}`)];
   }
 
-  // The group holding the album saved on Spotify, Tidal or Apple Music under one of these IDs, and how it matched.
-  function lookupStreaming(index, { spotifyIds = [], tidalIds = [], appleIds = [] }) {
+  // The group holding the album saved on Spotify, Tidal, Apple Music or Deezer under one of these IDs, and how it matched.
+  function lookupStreaming(index, { spotifyIds = [], tidalIds = [], appleIds = [], deezerIds = [] }) {
     const bySpotify = lookupGroup(index, spotifyIds.map((id) => `spotify:${id}`));
     if (bySpotify) return { group: bySpotify, how: "Spotify album ID" };
     const byTidal = lookupGroup(index, tidalIds.map((id) => `tidal:${id}`));
     if (byTidal) return { group: byTidal, how: "Tidal album ID" };
     const byApple = lookupGroup(index, appleIds.map((id) => `apple:${id}`));
-    return { group: byApple, how: byApple ? "Apple Music album ID" : "" };
+    if (byApple) return { group: byApple, how: "Apple Music album ID" };
+    const byDeezer = lookupGroup(index, deezerIds.filter(Boolean).map((id) => `deezer:${id}`));
+    return { group: byDeezer, how: byDeezer ? "Deezer album ID" : "" };
   }
 
   function recordLabel(kind, item) {
@@ -1419,6 +1432,7 @@
     s: (s) => spotify.latest(s),
     w: (s) => tidal.latest(s),
     a: (s) => apple.latest(s),
+    z: (s) => deezerLibrary.latest(s),
   };
 
   async function latestMarkers(s, kind) {
@@ -1597,6 +1611,7 @@
       s: (id) => `https://open.spotify.com/album/${id}`,
       w: (id) => `https://tidal.com/album/${id}`,
       a: (id) => `https://music.apple.com/${storefront}/album/${id}`,
+      z: (id) => `https://www.deezer.com/album/${id}`,
       artist: {
         n: (id) => navidrome.artistLink(s, id),
         p: (id) => plexHref(machine, id),
@@ -1604,6 +1619,7 @@
         s: (id) => `https://open.spotify.com/artist/${id}`,
         w: (id) => `https://tidal.com/artist/${id}`,
         a: (id) => `https://music.apple.com/${storefront}/artist/${id}`,
+        z: (id) => `https://www.deezer.com/artist/${id}`,
       },
     };
   }
@@ -1616,6 +1632,7 @@
     s: (s, query) => `https://open.spotify.com/search/${encodeURIComponent(query)}/albums`,
     w: (s, query) => `https://tidal.com/search/albums?q=${encodeURIComponent(query)}`,
     a: (s, query) => `https://music.apple.com/${appleStorefront(s)}/search?term=${encodeURIComponent(query)}`,
+    z: (s, query) => `https://www.deezer.com/search/${encodeURIComponent(query)}/album`,
   };
   const ARTIST_SEARCH = {
     ...SEARCH,
@@ -1623,6 +1640,7 @@
     s: (s, query) => `https://open.spotify.com/search/${encodeURIComponent(query)}/artists`,
     w: (s, query) => `https://tidal.com/search/artists?q=${encodeURIComponent(query)}`,
     a: (s, query) => `https://music.apple.com/${appleStorefront(s)}/search?term=${encodeURIComponent(query)}`,
+    z: (s, query) => `https://www.deezer.com/search/${encodeURIComponent(query)}/artist`,
   };
 
   function formatSize(bytes) {
@@ -2002,9 +2020,9 @@
     return [...new Set(names)];
   }
 
-  // Finds { artist, how } by Spotify, Tidal, Apple Music or MusicBrainz ID, then by name. A name match whose MusicBrainz IDs are all for
+  // Finds { artist, how } by Spotify, Tidal, Apple Music, Deezer or MusicBrainz ID, then by name. A name match whose MusicBrainz IDs are all for
   // someone else comes back as unsure.
-  function lookupArtist(index, { name, spotifyId, tidalId, appleId, mbid }) {
+  function lookupArtist(index, { name, spotifyId, tidalId, appleId, deezerId, mbid }) {
     const { list, entries } = index.artists;
     const at = (key) => (Object.hasOwn(entries, key) ? list[entries[key]] : null);
     const byMbid = mbid && at(`mb:${mbid}`);
@@ -2015,10 +2033,12 @@
     if (byTidal) return { artist: { ...byTidal, w: tidalId }, how: "Tidal artist ID" };
     const byApple = appleId && at(`apple:${appleId}`);
     if (byApple) return { artist: { ...byApple, a: appleId }, how: "Apple Music artist ID" };
+    const byDeezer = deezerId && at(`deezer:${deezerId}`);
+    if (byDeezer) return { artist: { ...byDeezer, z: deezerId }, how: "Deezer artist ID" };
     for (const option of artistNames(name || "")) {
       const artist = at(symbolKey(option));
       // An ID that didn't match means the service's artist of that name is someone else.
-      if (artist) return { artist: { ...artist, ...(spotifyId && { s: undefined }), ...(tidalId && { w: undefined }), ...(appleId && { a: undefined }) }, how: "name", unsure: !!(mbid && artist.m) };
+      if (artist) return { artist: { ...artist, ...(spotifyId && { s: undefined }), ...(tidalId && { w: undefined }), ...(appleId && { a: undefined }), ...(deezerId && { z: undefined }) }, how: "name", unsure: !!(mbid && artist.m) };
     }
     return null;
   }
@@ -2634,7 +2654,7 @@
       const text = link.textContent.trim();
       if (!match || !text || url.hostname !== location.hostname || url.pathname === currentPath()) continue;
       const media = link.closest(".page_charts_section_charts_item")?.querySelector('[id^="media_link_button_container"]');
-      const byId = lookupStreaming(index, { spotifyIds: mediaIds(media, "spotify"), tidalIds: mediaIds(media, "tidal"), appleIds: appleMediaIds(media) });
+      const byId = lookupStreaming(index, { spotifyIds: mediaIds(media, "spotify"), tidalIds: mediaIds(media, "tidal"), appleIds: appleMediaIds(media), deezerIds: mediaIds(media, "deezer") });
       const collaboration = pageArtist && match[1] !== pageSlug && `-${match[1]}-`.includes(`-${pageSlug}-`);
       const group = addTitleMatch(byId.group, lookupRelease(index, match[1], match[2], text, collaboration ? [pageArtist] : []));
       const owned = orderedOwned(group, "music");
@@ -3138,7 +3158,8 @@
       removeMarkers(link);
       const tidalId = key.startsWith("tidal:") ? key.slice(6) : undefined;
       const appleId = key.startsWith("apple:") ? key.slice(6) : undefined;
-      const found = lookupArtist(index, { name, spotifyId, tidalId, appleId, mbid });
+      const deezerArtist = key.startsWith("deezer:") ? key.slice(7) : undefined;
+      const found = lookupArtist(index, { name, spotifyId, tidalId, appleId, deezerId: deezerArtist, mbid });
       const owned = found && !found.unsure ? orderedOwned(found.artist, "music") : null;
       const note = owned ? { albums: found.artist.c } : null;
       if (!transient) countItem(`artist:${key}`, owned, { label: name, el: item, how: found?.how, note, artist: true });
@@ -3180,17 +3201,18 @@
   }
 
   // Spotify, Tidal, Deemix, Tidarr and Streaming Library pages mark the albums they list. Cards carry the album's link,
-  // title and artists, and Spotify album IDs (or a "tidal:"/"apple:" key) where the page has them (enough on their own when a card
+  // title and artists, and Spotify album IDs (or a "tidal:", "apple:" or "deezer:" key) where the page has them (enough on their own when a card
   // shows no artist); a cover big enough takes the icons, otherwise they go after the title.
   function markAlbums(index, hrefs, albums, page) {
     trackTallyPage(page);
     for (const { item, key, title, artists, link, poster, spotifyId, deezerIds, transient, ownedOnly, exact } of albums) {
       const tidalId = key?.startsWith("tidal:") ? key.slice(6) : undefined;
       const appleId = key?.startsWith("apple:") ? key.slice(6) : undefined;
-      if (!key || !title || !(artists.length || spotifyId || tidalId || appleId) || !link || alreadyScanned(item, key)) continue;
+      const deezerAlbum = deezerIds?.[0] || (key?.startsWith("deezer:") ? key.slice(7) : undefined);
+      if (!key || !title || !(artists.length || spotifyId || tidalId || appleId || deezerAlbum) || !link || alreadyScanned(item, key)) continue;
       for (const old of item.querySelectorAll(".lbm")) old.remove();
       for (const dimmed of item.querySelectorAll(".lbm-dimmed")) dimmed.classList.remove("lbm-dimmed");
-      const byId = lookupStreaming(index, { spotifyIds: [spotifyId].filter(Boolean), tidalIds: [tidalId].filter(Boolean), appleIds: [appleId].filter(Boolean) });
+      const byId = lookupStreaming(index, { spotifyIds: [spotifyId].filter(Boolean), tidalIds: [tidalId].filter(Boolean), appleIds: [appleId].filter(Boolean), deezerIds: [deezerAlbum].filter(Boolean) });
       // Albums guessed to be by the page's artist only count on an exact artist and title.
       const byTitle = exact ? lookupGroup(index, artists.flatMap((artist) => albumKeys(artist, title))) : lookupAlbum(index, artists, [title]);
       const group = addTitleMatch(byId.group, byTitle);
@@ -3406,7 +3428,7 @@
   }
 
   // Album cards from the Random Library and Release List apps, inside Spotify and in Streaming Library's copy of them.
-  // The copy links each card to the album on Spotify, Tidal or Apple Music; inside Spotify the cards carry the album's URI instead (older
+  // The copy links each card to the album on Spotify, Tidal, Apple Music or Deezer; inside Spotify the cards carry the album's URI instead (older
   // versions of the apps carry neither, so they match by artist and title). Artist cards have no album art and are left out.
   function spicetifyAppCards() {
     const albums = [];
@@ -3416,12 +3438,13 @@
       if (!poster || !titleEl) continue;
       const link = titleEl.closest('a[href*="/album/"]') || titleEl.querySelector('a[href*="/album/"]') || (titleEl.matches('a[href*="/album/"]') ? titleEl : null);
       const appleId = isAppleLink(link) ? link?.href.match(/\/album\/(?:[^/]+\/)?(\d+)/)?.[1] : undefined;
-      const linked = !isAppleLink(link) ? link?.href.match(/\/album\/([A-Za-z0-9]+)/)?.[1] : undefined;
+      const deezerAlbum = isDeezerLink(link) ? link?.href.match(/\/album\/(\d+)/)?.[1] : undefined;
+      const linked = !isAppleLink(link) && !isDeezerLink(link) ? link?.href.match(/\/album\/([A-Za-z0-9]+)/)?.[1] : undefined;
       const tidalId = isTidalLink(link) ? linked : undefined;
       const spotifyId = (!tidalId && linked) || item.dataset.uri?.match(/^spotify:album:([A-Za-z0-9]+)$/)?.[1];
       const title = titleEl.textContent.trim();
       const artists = [...item.querySelectorAll(".rl-card-artist")].map((a) => a.textContent.trim()).filter(Boolean);
-      albums.push({ item, key: spotifyId || (tidalId && `tidal:${tidalId}`) || (appleId && `apple:${appleId}`) || `${artists.join(", ")}|${title}`, title, artists, link: titleEl, poster, spotifyId });
+      albums.push({ item, key: spotifyId || (tidalId && `tidal:${tidalId}`) || (appleId && `apple:${appleId}`) || (deezerAlbum && `deezer:${deezerAlbum}`) || `${artists.join(", ")}|${title}`, title, artists, link: titleEl, poster, spotifyId });
     }
     return albums;
   }
@@ -3434,7 +3457,11 @@
     return /^https:\/\/music\.apple\.com\//.test(link?.href || "");
   }
 
-  // Artist links to Tidal or Apple Music become a "tidal:" or "apple:" key, which markArtists matches by artist ID.
+  function isDeezerLink(link) {
+    return /^https:\/\/www\.deezer\.com\//.test(link?.href || "");
+  }
+
+  // Artist links to Tidal, Apple Music or Deezer become a "tidal:", "apple:" or "deezer:" key, which markArtists matches by artist ID.
   function appArtist(link, name) {
     const href = link?.getAttribute("href") || "";
     if (isTidalLink(link)) {
@@ -3444,6 +3471,10 @@
     if (isAppleLink(link)) {
       const id = href.match(/\/artist\/(?:[^/]+\/)?(\d+)/)?.[1];
       if (id) return { key: `apple:${id}`, spotifyId: undefined };
+    }
+    if (isDeezerLink(link)) {
+      const id = href.match(/\/artist\/(\d+)/)?.[1];
+      if (id) return { key: `deezer:${id}`, spotifyId: undefined };
     }
     const id = href.match(/\/artist\/([A-Za-z0-9]+)/)?.[1];
     return { key: id || symbolKey(name), spotifyId: id };
@@ -4171,7 +4202,7 @@
           set("maybe", { href: hrefs.n(possible.n), title: `Not sure: Navidrome may have this as "${possible._}". Click to open it and check.` });
         } else {
           const query = code === "n" ? album.title : albumQuery(album);
-          const own = (code === "s" && album.spotifyIds?.[0]) || (code === "w" && album.tidalIds?.[0]) || (code === "a" && album.appleIds?.[0]);
+          const own = (code === "s" && album.spotifyIds?.[0]) || (code === "w" && album.tidalIds?.[0]) || (code === "a" && album.appleIds?.[0]) || (code === "z" && album.deezerIds?.[0]);
           const href = own ? hrefs[code](own) : SEARCH[code](s, query);
           set("missing", { href, verb: own ? "Open" : "", title: `Not found in ${name}. Click to ${own ? `open the album on ${name}` : `search ${name} for "${query}"`}.` });
         }
@@ -4208,7 +4239,7 @@
     }
     if (lastfm.configured(s)) addBadge("f")("action", { href: lastfm.link(s, { artists: [query] }), verb: "Open", title: `Open ${query} on Last.fm` });
     return (index, hrefs) => {
-      const found = lookupArtist(index, { name, spotifyId: page.spotifyIds[0], tidalId: page.tidalIds?.[0], appleId: page.appleIds?.[0], mbid: page.mbids[0] });
+      const found = lookupArtist(index, { name, spotifyId: page.spotifyIds[0], tidalId: page.tidalIds?.[0], appleId: page.appleIds?.[0], deezerId: page.deezerArtistIds?.[0], mbid: page.mbids[0] });
       for (const [code, set] of setters) {
         const server = SERVER_NAMES[code];
         const id = found?.artist[code];
@@ -4227,6 +4258,8 @@
           set("missing", { href: hrefs.artist.w(page.tidalIds[0]), verb: "Open", title: "Not found in Tidal. Click to open the artist on Tidal." });
         } else if (code === "a" && page.appleIds?.[0]) {
           set("missing", { href: hrefs.artist.a(page.appleIds[0]), verb: "Open", title: "Not found in Apple Music. Click to open the artist on Apple Music." });
+        } else if (code === "z" && page.deezerArtistIds?.[0]) {
+          set("missing", { href: hrefs.artist.z(page.deezerArtistIds[0]), verb: "Open", title: "Not found in Deezer. Click to open the artist on Deezer." });
         } else {
           set("missing", { href: ARTIST_SEARCH[code](s, query), title: `Not found in ${server}. Click to search ${server} for "${query}".` });
         }
@@ -4423,7 +4456,7 @@
 
   function parseDeezerArtist() {
     const name = /^\/(?:[a-z]{2}\/)?artist\/\d+/.test(currentPath()) && document.querySelector('[data-testid="masthead"]:has(> * > [data-testid="artist-cover"]) h2');
-    return name ? artistPage(name, name.textContent.trim()) : null;
+    return name ? artistPage(name, name.textContent.trim(), { deezerId: currentPath().match(/^\/(?:[a-z]{2}\/)?artist\/(\d+)/)?.[1] }) : null;
   }
 
   function parseTidarr() {
@@ -4524,9 +4557,9 @@
 
   // Margins (top, bottom, left) take back the space a page already leaves around the spot, so the badges sit close under
   // the name and line up with it. A narrow column leaves out the badges' notes.
-  function artistPage(anchor, name, { spotifyId, appleId, mbid, position, margins = [0], narrow = false } = {}) {
+  function artistPage(anchor, name, { spotifyId, appleId, deezerId, mbid, position, margins = [0], narrow = false } = {}) {
     if (!anchor || !name) return null;
-    return { artist: true, anchor, position, margins, narrow, title: "", artists: [name], spotifyIds: [spotifyId].filter(Boolean), mbids: [mbid].filter(Boolean), deezerIds: [], tidalIds: [], appleIds: [appleId].filter(Boolean) };
+    return { artist: true, anchor, position, margins, narrow, title: "", artists: [name], spotifyIds: [spotifyId].filter(Boolean), mbids: [mbid].filter(Boolean), deezerIds: [], deezerArtistIds: [deezerId].filter(Boolean), tidalIds: [], appleIds: [appleId].filter(Boolean) };
   }
 
   // The name floats, so the badges go at the end of its box, below the float.
@@ -4559,7 +4592,7 @@
 
   function parseDeemixArtist() {
     const heading = /^\/artist\/\d+/.test(currentPath()) && document.querySelector(".image-header h1");
-    return heading ? artistPage(heading.closest("header") || heading, heading.textContent.trim(), { margins: [-10, -26, 24] }) : null;
+    return heading ? artistPage(heading.closest("header") || heading, heading.textContent.trim(), { margins: [-10, -26, 24], deezerId: currentPath().match(/^\/artist\/(\d+)/)?.[1] }) : null;
   }
 
   function parseTidarrArtist() {
@@ -4692,6 +4725,7 @@
     { origin: (s) => s.spicetifyLibraryUrl, kind: "music", parse: () => null, scan: scanSpicetifyLibrary, spa: true },
     { origin: (s) => s.tidalLibraryUrl, kind: "music", parse: () => null, scan: scanSpicetifyLibrary, spa: true },
     { origin: (s) => s.appleLibraryUrl, kind: "music", parse: () => null, scan: scanSpicetifyLibrary, spa: true },
+    { origin: (s) => s.deezerLibraryUrl, kind: "music", parse: () => null, scan: scanSpicetifyLibrary, spa: true },
   ];
   const PAGE_RUNNERS = { music: runAlbumPage, films: runFilmPage, videos: runVideoPage };
 
